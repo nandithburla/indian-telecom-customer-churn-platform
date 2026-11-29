@@ -47,32 +47,51 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
 
+      # requirements-dev.txt includes the runtime, ML and test packages.
       - name: Install packages
+        run: pip install -r backend/requirements-dev.txt
+
+      # Same seeds as local development, so CI trains on exactly the same simulated data.
+      - name: Generate simulated datasets (normal period + tariff hike)
         run: |
-          pip install -r ml/requirements.txt
-          pip install -r backend/requirements-dev.txt
+          python -m ml.data_generation.generate_dataset
+          python -m ml.data_generation.generate_dataset --scenario tariff_hike
 
-      # Same seed as local development, so CI trains on the same simulated data.
-      - name: Generate simulated dataset
-        run: python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
+      # Dataset generation, validation, leakage, features, drift, training, gate, promotion, SHAP.
+      - name: Run ML tests
+        run: pytest ml/tests -q
 
-      # Fails the whole pipeline if ROC-AUC or recall is below the minimum.
+      # Compares 18 candidates, picks the best on validation data, evaluates once on test
+      # and FAILS the pipeline if the quality gate is not met.
       # The model version is the Git commit, so every deployment is traceable.
-      - name: Train model and check quality gate
-        run: python -m ml.training.train
+      - name: Train models and check quality gate
+        run: python -m ml.training.train --no-figures
         env:
           MODEL_VERSION: ${{ github.sha }}
+
+      # Controlled promotion: the candidate becomes the production model only if it
+      # passed the gate (and, when a production model exists, is not worse than it).
+      - name: Promote candidate model
+        run: python -m ml.training.promote --version ${{ github.sha }} --fail-on-reject
 
       - name: Run API tests
         working-directory: backend
         run: pytest -q
 
-      # Passes the approved model to the Docker job.
+      # Passes the approved production model (not the candidate registry) to the Docker job.
       - name: Upload model artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: model
-          path: models/
+          path: |
+            models/churn_model.joblib
+            models/model_metadata.json
+            models/segmenter.joblib
+            models/reference_profile.json
+            models/analytics.json
+            models/customer_base.csv.gz
+            models/background.csv
+            models/evaluation_history.json
           retention-days: 7
 
   # ---------------------------------------------------------------
@@ -94,6 +113,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+      # Component tests (Vitest + Testing Library), then the production build.
+      - run: npm test
       - run: npm run build
 
   # ---------------------------------------------------------------
@@ -225,31 +246,27 @@ jobs:
       - name: Connect kubectl to EKS
         run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
 
-      # Adds an "images:" section to k8s/kustomization.yaml on this runner only.
-      # Kustomize then writes the ECR image into the manifests BEFORE they are
-      # applied, so the cluster never sees the local image names.
-      - name: Set ECR images in the manifests
+      # Installs or upgrades the Helm release with the ECR images of THIS commit.
+      # --wait waits for healthy pods; --atomic rolls back automatically if the
+      # upgrade fails, so a broken release never stays live. Every release is kept
+      # in Helm's history, so "helm rollback churn <revision>" restores an older one.
+      # The ServiceMonitor is only enabled when the Prometheus Operator is installed.
+      - name: Deploy to EKS with Helm
         run: |
           REGISTRY=${{ steps.ecr.outputs.registry }}
-          cat >> k8s/kustomization.yaml <<EOF
-
-          images:
-            - name: churn-backend
-              newName: ${REGISTRY}/churn-backend
-              newTag: ${{ github.sha }}
-            - name: churn-frontend
-              newName: ${REGISTRY}/churn-frontend
-              newTag: ${{ github.sha }}
-          EOF
-          # Shows the final image names in the log, as a check.
-          kubectl kustomize k8s/ | grep "image:"
-
-      # Applies everything in one go, then waits until the new pods are healthy.
-      - name: Deploy to EKS
-        run: |
-          kubectl apply -k k8s/
+          if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then SM=true; else SM=false; fi
+          helm version --short
+          helm upgrade --install churn helm/churn-platform \
+            --namespace churn-platform --create-namespace \
+            --set backend.image.repository=$REGISTRY/churn-backend \
+            --set backend.image.tag=${{ github.sha }} \
+            --set frontend.image.repository=$REGISTRY/churn-frontend \
+            --set frontend.image.tag=${{ github.sha }} \
+            --set serviceMonitor.enabled=$SM \
+            --wait --atomic --timeout 10m
           kubectl -n churn-platform rollout status deployment/backend --timeout=180s
           kubectl -n churn-platform rollout status deployment/frontend --timeout=180s
+          helm history churn -n churn-platform --max 5
 
       # Confirms the running API reports the model version we just built.
       - name: Verify deployed model version
