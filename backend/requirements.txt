@@ -1,0 +1,12 @@
+# Packages the backend needs at runtime (installed in the Docker image).
+# scikit-learn and joblib must match the versions used in training,
+# otherwise the saved model may not load correctly.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+prometheus-client==0.26.0
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+joblib==1.6.0

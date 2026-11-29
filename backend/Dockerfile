@@ -1,0 +1,35 @@
+# Backend image: FastAPI + the trained ML model.
+# Build from the PROJECT ROOT so the models/ folder can be copied in:
+#   docker build -f backend/Dockerfile -t churn-backend .
+
+# Small official Python image. Same Python version as local development.
+FROM python:3.14-slim
+
+# Stops Python from writing .pyc files and makes logs appear immediately.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Installs packages first, in their own layer. Docker reuses this layer
+# when only the code changes, which makes rebuilds much faster.
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copies the application code and the approved model into the image.
+COPY backend/app ./app
+COPY models/churn_model.joblib models/model_metadata.json ./models/
+
+# Tells the app where the model is inside the container.
+ENV MODEL_PATH=/app/models/churn_model.joblib \
+    MODEL_METADATA_PATH=/app/models/model_metadata.json
+
+# Runs as a normal user instead of root, so a break-in has fewer permissions.
+RUN useradd --create-home --uid 10001 appuser
+USER 10001
+
+# Documents the port the API listens on.
+EXPOSE 8000
+
+# Starts the API server. 0.0.0.0 makes it reachable from outside the container.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
