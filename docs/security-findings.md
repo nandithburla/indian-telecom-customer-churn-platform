@@ -29,23 +29,44 @@ non-root user 101.
 
 **Result (Trivy 0.70.0, same settings as CI):** 0 CRITICAL, 0 HIGH.
 
-## Backend image: 0 CRITICAL, 59 HIGH (documented, not yet fixed)
+## Backend image: 0 CRITICAL; 6 fixable HIGH fixed, 53 HIGH remain (no fix available yet)
 
-The backend passes the gate. The report step lists 59 HIGH findings. **None are in our
-application's own dependencies.** They are in the base image's operating system packages and
-in pip's internal copies of libraries.
+The backend always passed the gate (0 CRITICAL). The first report listed 59 HIGH findings.
+**None were in our application's own dependencies.** They were in the base image's operating
+system packages and in pip's internal copies of libraries.
+
+### Fixed: the 6 findings that had a fix
+
+| Package | Installed | Vulnerability | Fixed in | How we fixed it |
+|---|---|---|---|---|
+| libzstd1 (Debian) | 1.5.7+dfsg-1 | CVE-2026-124851 | 1.5.7+dfsg-1+deb13u1 | Installed Debian's security update for this one package |
+| msgpack (inside pip) | 1.1.2 | CVE-2026-114613, GHSA-6v7p-g79w-8964 | 1.2.3 / 1.2.1 | Removed pip from the final image |
+| setuptools (inside pip) | 70.3.0 | CVE-2025-47273 | 78.1.1 | Removed pip from the final image |
+| urllib3 (inside pip) | 2.7.0 | CVE-2026-97687, CVE-2026-97689 | 2.8.0 | Removed pip from the final image |
+
+**Why removing pip fixed 5 findings:** pip carries its own private copies of msgpack,
+setuptools and urllib3 in `pip/_vendor/`, and lists them in its SBOM file
+`pip/_vendor/bom.cdx.json`, which Trivy reads. Our app never imports these copies. pip is
+only needed to *install* packages while the image is built. So the Dockerfile installs our
+packages, checks them with `pip check`, then uninstalls pip. Nothing else depends on pip,
+and nothing in our code imports pip or setuptools.
+
+**Result (Trivy 0.70.0, same settings as CI):** 59 → 53 HIGH, 0 CRITICAL. All 6 findings
+resolved, no new findings, 0 fixable findings left. The API gave exactly the same predictions
+before and after the change for the 4 test customers we checked.
+
+### Remaining: 53 HIGH with no fix available yet
 
 | Group | Count | Status | Examples |
 |---|---|---|---|
 | Debian 13.8 OS packages, no fix released yet | 46 | Waiting on Debian | util-linux (CVE-2026-76642, -78408, -78409, -78410, across 9 packages), ncurses (CVE-2025-69720, 4 packages), sqlite (3), systemd (2), acl (1) |
 | Debian OS packages, fix deferred by Debian | 7 | Waiting on Debian | OpenSSL QUIC denial of service (CVE-2026-107494, -124709, 3 packages each), perl Archive-Tar (CVE-2026-9538) |
-| Debian OS package with a fix | 1 | Fixable | libzstd1 1.5.7+dfsg-1 → 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851) |
-| pip's vendored libraries (`pip/_vendor`) | 5 | Fixable | msgpack 1.1.2 (CVE-2026-114613, GHSA-6v7p-g79w-8964), setuptools 70.3.0 (CVE-2025-47273), urllib3 2.7.0 (CVE-2026-97687, -97689) |
+
+These are **not** fixed. They will be picked up automatically when Debian publishes fixes and
+the image is rebuilt (CI rebuilds from a fresh `python:3.14-slim` on every push). The CI report
+step lists them on every run.
 
 Counts are per package. The same CVE in several packages is counted once per package, as Trivy does.
 
-**Planned follow-up (separate change):** rebuild the backend on a newer `python:3.14-slim`
-and upgrade or remove pip in the runtime image. This would clear the 6 fixable findings.
-The other 53 depend on Debian releasing fixes.
-
-Source: the Trivy report step in GitHub Actions run #1 (`build-and-scan` job).
+Sources: Trivy report step in GitHub Actions run #1 (`build-and-scan` job), and local Trivy
+0.70.0 scans of the backend image before and after the fix.

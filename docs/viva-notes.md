@@ -95,6 +95,11 @@ React (Vite) app with a prediction form and a result card. All API calls are in
 | What is a multi-stage build (frontend)? | Stage 1 uses Node to build the app. Stage 2 copies only the built files into Nginx. The final image has no Node or source code, so it's smaller and safer. |
 | Why a non-root user? | If someone breaks into the container, they don't get root permissions. |
 | Why is the model inside the image? | Each image is a complete, versioned unit: code + approved model. Rolling back the image also rolls back the model. |
+| Why is pip removed from the backend image? | pip is only needed to install packages during the build. It carried old private copies of msgpack, setuptools and urllib3, which caused 5 HIGH CVEs. Removing it after `pip install` and `pip check` fixed them. It also stops anyone from installing extra packages into a running container. |
+| What does `pip check` do? | It verifies that all installed packages have compatible versions of their dependencies. If anything conflicts, the build fails. |
+| Why upgrade only libzstd1 and not all OS packages? | It was the only OS package with a security fix available. `--only-upgrade libzstd1` changes just that package (a Debian security patch, same upstream version), so nothing else in the image changes unexpectedly. |
+| Why are 53 HIGH findings still there? | They are in Debian base packages with no fix released yet (46), or Debian deferred the fix (7). We can't fix them ourselves. CI rebuilds from a fresh base image on every push, so fixes arrive automatically once Debian publishes them, and the Trivy report keeps them visible. |
+| Why did the frontend need a different base image? | The official nginx-unprivileged project moved from `nginxinc/` to `nginx/` on Docker Hub, so the old name stopped getting security updates. The new name provides nginx 1.30.8, which fixes 4 CRITICAL nginx CVEs. |
 
 ---
 

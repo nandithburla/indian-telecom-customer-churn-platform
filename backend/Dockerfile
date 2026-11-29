@@ -11,10 +11,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Installs Debian's security update for libzstd1 (CVE-2026-124851).
+# --only-upgrade updates just this one package that is already installed; nothing new
+# is added. Removing the apt package lists afterwards keeps the image small.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends --only-upgrade libzstd1 \
+ && rm -rf /var/lib/apt/lists/*
+
 # Installs packages first, in their own layer. Docker reuses this layer
 # when only the code changes, which makes rebuilds much faster.
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+
+# 1. Installs our pinned packages.
+# 2. "pip check" stops the build if any installed packages conflict with each other.
+# 3. Removes pip itself. The running API never needs pip, and pip carries its own old
+#    copies of msgpack, setuptools and urllib3 (5 HIGH CVEs). Without pip, nobody can
+#    install extra packages into a running container either.
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip check \
+ && pip uninstall -y pip
 
 # Copies the application code and the approved model into the image.
 COPY backend/app ./app
