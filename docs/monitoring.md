@@ -26,8 +26,11 @@ helm --kube-context docker-desktop upgrade --install metrics-server metrics-serv
   -n kube-system -f helm/metrics-server-values.yaml
 
 # Prometheus + Grafana + Alertmanager
+# The second values file is LOCAL ONLY: it fixes node-exporter on Docker Desktop.
+# On EKS, use only helm/monitoring-values.yaml.
 helm --kube-context docker-desktop upgrade --install monitoring prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace -f helm/monitoring-values.yaml --wait --timeout 12m
+  -n monitoring --create-namespace \
+  -f helm/monitoring-values.yaml -f helm/monitoring-values-local.yaml --wait --timeout 12m
 
 # Our ServiceMonitor, alert rules and dashboard
 kubectl --context docker-desktop apply -k monitoring/
@@ -79,3 +82,11 @@ Open http://localhost:9091 → Status → Targets. `churn-platform/backend` shou
 | ChurnPodRestarting | A pod restarts more than 3 times in 15 minutes |
 
 Notification channels (email or Slack) for Alertmanager are configured in Stage 3.
+
+## Troubleshooting notes (found during setup)
+
+| Problem | Cause | Fix |
+|---|---|---|
+| node-exporter `CrashLoopBackOff`: "path / is mounted on / but it is not a shared or slave mount" | Docker Desktop's root filesystem is not a shared mount | `helm/monitoring-values-local.yaml` turns off `hostRootFsMount` (local only) |
+| Helm release stuck in `pending-install` | The install was interrupted | `helm uninstall monitoring -n monitoring`, then install again |
+| Chart download "connection forcibly closed" | Network dropped the GitHub download | Retry. `helm pull` first and install from the `.tgz` file |

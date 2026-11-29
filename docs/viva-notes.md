@@ -116,6 +116,7 @@ React (Vite) app with a prediction form and a result card. All API calls are in
 | What does `maxUnavailable: 0` do? | During an update a new pod must be ready before an old one is removed, so there's no downtime. |
 | Why `readOnlyRootFilesystem`? | An attacker can't write files into the container. |
 | What does HPA need? | metrics-server to read CPU usage, and CPU requests on the pods. |
+| How did you test the HPA? | `k8s/demo/load-test-job.yaml` runs 16 threads sending predictions for 3 minutes. In our local test, CPU went far above the 70% target and the HPA scaled the backend from 2 to 4 to 6 pods. 47,689 requests, 0 failed. When the load stops, it scales back down after a cool-down period. |
 
 ---
 

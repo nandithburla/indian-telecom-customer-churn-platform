@@ -1,0 +1,76 @@
+# Load test for the HPA demonstration.
+# Sends many prediction requests to the backend for about 3 minutes,
+# so CPU rises and the HPA adds backend pods.
+#
+# Run:    kubectl apply -f k8s/demo/load-test-job.yaml
+# Watch:  kubectl -n churn-platform get hpa backend --watch
+# Clean:  kubectl -n churn-platform delete job load-test
+#
+# This file lives in k8s/demo/, so "kubectl apply -f k8s/" does NOT start it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load-test
+  namespace: churn-platform
+spec:
+  # Do not retry if it fails. It is only a demo.
+  backoffLimit: 0
+  # Delete the finished Job automatically after 10 minutes.
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: load-test
+          # Plain Python image. The script only uses the standard library.
+          image: python:3.14-slim
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DURATION_SECONDS
+              value: "180"
+            - name: THREADS
+              value: "16"
+          command: ["python", "-c"]
+          args:
+            - |
+              # Many threads send the same prediction request in a loop until time runs out.
+              import json, os, threading, time, urllib.request
+
+              url = "http://backend:8000/api/predict"
+              body = json.dumps({
+                  "operator": "Airtel", "circle": "Delhi", "tenure_months": 12,
+                  "avg_recharge_amount": 299, "recharge_frequency_per_month": 1,
+                  "days_since_last_recharge": 45, "data_usage_gb_per_month": 8,
+                  "call_minutes_per_month": 300, "sms_per_month": 10,
+                  "call_drop_rate_pct": 4, "signal_strength_dbm": -95,
+                  "internet_speed_mbps": 8, "inactive_days_last_30": 12,
+                  "usage_change_pct": -20,
+              }).encode()
+              end = time.time() + int(os.environ["DURATION_SECONDS"])
+              counts = {"ok": 0, "failed": 0}
+
+              def worker():
+                  while time.time() < end:
+                      try:
+                          request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+                          urllib.request.urlopen(request, timeout=5).read()
+                          counts["ok"] += 1
+                      except Exception:
+                          counts["failed"] += 1
+
+              threads = [threading.Thread(target=worker) for _ in range(int(os.environ["THREADS"]))]
+              for t in threads:
+                  t.start()
+              for t in threads:
+                  t.join()
+              print("Finished:", counts)
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 128Mi

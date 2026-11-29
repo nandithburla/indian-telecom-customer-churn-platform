@@ -19,8 +19,9 @@ automated with GitHub Actions, and monitored with Prometheus and Grafana.
 | FastAPI backend: `/api/predict`, `/api/model-info`, health, `/metrics` | ✅ 10 pytest tests |
 | React prediction page | ✅ |
 | Docker images + docker-compose | ✅ |
-| Kubernetes manifests (local cluster) | ✅ |
-| Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Config written |
+| Kubernetes manifests (local cluster) | ✅ Running on Docker Desktop Kubernetes |
+| HPA autoscaling | ✅ Scaled 2 → 6 pods in a local load test |
+| Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Verified locally |
 | GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Written, not yet run on GitHub |
 | AWS ECR + EKS deployment | ⏳ Needs AWS setup |
 
@@ -80,6 +81,13 @@ kubectl --context docker-desktop apply -f k8s/namespace.yaml
 kubectl --context docker-desktop apply -f k8s/
 kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 8089:80
 # open http://localhost:8089
+```
+
+HPA demo (sends load for 3 minutes, then watch pods being added):
+
+```bash
+kubectl --context docker-desktop apply -f k8s/demo/load-test-job.yaml
+kubectl --context docker-desktop -n churn-platform get hpa backend --watch
 ```
 
 Monitoring setup: see [docs/monitoring.md](docs/monitoring.md).

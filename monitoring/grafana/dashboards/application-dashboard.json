@@ -123,7 +123,7 @@
       "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"churn-platform\", container=\"backend\"}[2m]))", "legendFormat": "{{pod}}" }
+        { "refId": "A", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"churn-platform\", pod=~\"backend-.*\", container=\"\"}[2m]))", "legendFormat": "{{pod}}" }
       ],
       "fieldConfig": { "defaults": { "unit": "cores" }, "overrides": [] }
     },

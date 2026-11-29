@@ -1,0 +1,11 @@
+# LOCAL ONLY overrides for Docker Desktop Kubernetes.
+# Use together with monitoring-values.yaml:
+#   -f helm/monitoring-values.yaml -f helm/monitoring-values-local.yaml
+# Do NOT use this file on EKS.
+
+prometheus-node-exporter:
+  # Docker Desktop's root filesystem is not a "shared" mount, so node-exporter
+  # cannot mount the host root and crashes. Turning this off fixes it locally;
+  # node CPU/memory metrics still work, only some filesystem metrics are lost.
+  hostRootFsMount:
+    enabled: false
