@@ -22,7 +22,7 @@ automated with GitHub Actions, and monitored with Prometheus and Grafana.
 | Kubernetes manifests (local cluster) | ✅ Running on Docker Desktop Kubernetes |
 | HPA autoscaling | ✅ Scaled 2 → 6 pods in a local load test |
 | Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Verified locally |
-| GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Written, not yet run on GitHub |
+| GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Runs on every push to `main`. The ECR/EKS deploy job stays off until AWS is set up. Scan results: [docs/security-findings.md](docs/security-findings.md) |
 | AWS ECR + EKS deployment | ⏳ Needs AWS setup ([docs/eks-setup.md](docs/eks-setup.md)) |
 
 **Stage 2** (main ML work): realistic data, tariff-hike dataset, EDA, model comparison,
