@@ -1,4 +1,4 @@
-// Vite build and dev-server settings.
+// Vite build, dev-server and test settings.
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -13,5 +13,12 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8000",
     },
+  },
+
+  // Vitest: runs the component tests in a simulated browser (jsdom).
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/test/setup.js"],
+    css: false,
   },
 });
