@@ -4,10 +4,14 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Generated data and trained models (rebuilt from code with a fixed seed)
+# Generated data and trained models (rebuilt from code with a fixed seed).
+# reports/ (charts and the training summary) IS committed so results are visible on GitHub.
 data/*.csv
 models/*.joblib
 models/*.json
+models/*.csv
+models/*.csv.gz
+models/registry/
 
 # Frontend dependencies and build output
 frontend/node_modules/

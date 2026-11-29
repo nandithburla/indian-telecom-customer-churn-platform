@@ -1,0 +1,609 @@
+{
+  "model_version": "2.0.0-local",
+  "algorithm": "logistic_regression",
+  "imbalance_strategy": "none",
+  "selection": {
+    "criterion": "highest validation PR-AUC; within 0.005 of the best, lowest Brier score (best calibrated)",
+    "candidates_compared": 18
+  },
+  "thresholds": {
+    "decision": 0.2139,
+    "medium": 0.1275,
+    "high": 0.4444,
+    "medium_rule": "recall >= 80% on validation",
+    "high_rule": "precision >= 60% on validation"
+  },
+  "validation_metrics": {
+    "threshold": 0.2139,
+    "accuracy": 0.7548,
+    "precision": 0.3946,
+    "recall": 0.6366,
+    "f1": 0.4872,
+    "roc_auc": 0.7761,
+    "pr_auc": 0.472,
+    "brier": 0.1236,
+    "confusion_matrix": {
+      "tn": 2553,
+      "fp": 715,
+      "fn": 266,
+      "tp": 466
+    }
+  },
+  "metrics": {
+    "threshold": 0.2139,
+    "accuracy": 0.759,
+    "precision": 0.4007,
+    "recall": 0.643,
+    "f1": 0.4937,
+    "roc_auc": 0.7875,
+    "pr_auc": 0.4698,
+    "brier": 0.1228,
+    "confusion_matrix": {
+      "tn": 2566,
+      "fp": 703,
+      "fn": 261,
+      "tp": 470
+    }
+  },
+  "quality_gate": {
+    "min_roc_auc": 0.72,
+    "min_pr_auc": 0.4,
+    "min_recall": 0.6,
+    "passed": true,
+    "failures": []
+  },
+  "dataset": {
+    "path": "data/telecom_customers.csv",
+    "fingerprint": "c52228feee04",
+    "simulated": true,
+    "quality": {
+      "rows_loaded": 20080,
+      "duplicates_removed": 80,
+      "rows_after_cleaning": 20000,
+      "missing_values": {
+        "signal_strength_dbm": 522,
+        "internet_speed_mbps": 402,
+        "complaints_last_90d": 201
+      },
+      "outliers_iqr_3x": {
+        "tenure_months": 101,
+        "arpu": 101,
+        "data_usage_gb_per_month": 246,
+        "call_minutes_per_month": 302,
+        "sms_per_month": 1,
+        "days_since_last_usage": 46,
+        "call_drop_rate_pct": 42,
+        "internet_speed_mbps": 225,
+        "complaints_last_90d": 13,
+        "inactive_days_last_30": 41,
+        "tariff_hike_exposure_pct": 1951
+      },
+      "churn_rate": 0.1829,
+      "class_counts": {
+        "0": 16342,
+        "1": 3658
+      }
+    },
+    "split": {
+      "train": 12000,
+      "validation": 4000,
+      "test": 4000
+    },
+    "seed": 42
+  },
+  "comparison": [
+    {
+      "model": "logistic_regression",
+      "imbalance": "none",
+      "params_label": "C=0.1",
+      "validation": {
+        "threshold": 0.2139,
+        "accuracy": 0.7548,
+        "precision": 0.3946,
+        "recall": 0.6366,
+        "f1": 0.4872,
+        "roc_auc": 0.7761,
+        "pr_auc": 0.472,
+        "brier": 0.1236,
+        "confusion_matrix": {
+          "tn": 2553,
+          "fp": 715,
+          "fn": 266,
+          "tp": 466
+        }
+      }
+    },
+    {
+      "model": "logistic_regression",
+      "imbalance": "none",
+      "params_label": "C=1.0",
+      "validation": {
+        "threshold": 0.2162,
+        "accuracy": 0.7575,
+        "precision": 0.3976,
+        "recall": 0.6311,
+        "f1": 0.4879,
+        "roc_auc": 0.7759,
+        "pr_auc": 0.4715,
+        "brier": 0.1236,
+        "confusion_matrix": {
+          "tn": 2568,
+          "fp": 700,
+          "fn": 270,
+          "tp": 462
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "none",
+      "params_label": "max_depth=8",
+      "validation": {
+        "threshold": 0.1935,
+        "accuracy": 0.723,
+        "precision": 0.3622,
+        "recall": 0.6749,
+        "f1": 0.4714,
+        "roc_auc": 0.767,
+        "pr_auc": 0.4629,
+        "brier": 0.1258,
+        "confusion_matrix": {
+          "tn": 2398,
+          "fp": 870,
+          "fn": 238,
+          "tp": 494
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "none",
+      "params_label": "max_depth=14",
+      "validation": {
+        "threshold": 0.2128,
+        "accuracy": 0.7332,
+        "precision": 0.3686,
+        "recall": 0.6421,
+        "f1": 0.4684,
+        "roc_auc": 0.765,
+        "pr_auc": 0.4608,
+        "brier": 0.1255,
+        "confusion_matrix": {
+          "tn": 2463,
+          "fp": 805,
+          "fn": 262,
+          "tp": 470
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "none",
+      "params_label": "max_depth=3",
+      "validation": {
+        "threshold": 0.2093,
+        "accuracy": 0.7415,
+        "precision": 0.3766,
+        "recall": 0.6298,
+        "f1": 0.4714,
+        "roc_auc": 0.7665,
+        "pr_auc": 0.459,
+        "brier": 0.1258,
+        "confusion_matrix": {
+          "tn": 2505,
+          "fp": 763,
+          "fn": 271,
+          "tp": 461
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "none",
+      "params_label": "max_depth=5",
+      "validation": {
+        "threshold": 0.2602,
+        "accuracy": 0.7768,
+        "precision": 0.4124,
+        "recall": 0.5178,
+        "f1": 0.4591,
+        "roc_auc": 0.7564,
+        "pr_auc": 0.4467,
+        "brier": 0.1285,
+        "confusion_matrix": {
+          "tn": 2728,
+          "fp": 540,
+          "fn": 353,
+          "tp": 379
+        }
+      }
+    },
+    {
+      "model": "logistic_regression",
+      "imbalance": "class_weight",
+      "params_label": "C=0.1",
+      "validation": {
+        "threshold": 0.5455,
+        "accuracy": 0.7525,
+        "precision": 0.3916,
+        "recall": 0.6366,
+        "f1": 0.4849,
+        "roc_auc": 0.7757,
+        "pr_auc": 0.4714,
+        "brier": 0.1888,
+        "confusion_matrix": {
+          "tn": 2544,
+          "fp": 724,
+          "fn": 266,
+          "tp": 466
+        }
+      }
+    },
+    {
+      "model": "logistic_regression",
+      "imbalance": "class_weight",
+      "params_label": "C=1.0",
+      "validation": {
+        "threshold": 0.5413,
+        "accuracy": 0.7502,
+        "precision": 0.3898,
+        "recall": 0.6448,
+        "f1": 0.4858,
+        "roc_auc": 0.7757,
+        "pr_auc": 0.4712,
+        "brier": 0.1888,
+        "confusion_matrix": {
+          "tn": 2529,
+          "fp": 739,
+          "fn": 260,
+          "tp": 472
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "class_weight",
+      "params_label": "max_depth=8",
+      "validation": {
+        "threshold": 0.4992,
+        "accuracy": 0.7592,
+        "precision": 0.3945,
+        "recall": 0.5902,
+        "f1": 0.4729,
+        "roc_auc": 0.7687,
+        "pr_auc": 0.4489,
+        "brier": 0.1715,
+        "confusion_matrix": {
+          "tn": 2605,
+          "fp": 663,
+          "fn": 300,
+          "tp": 432
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "class_weight",
+      "params_label": "max_depth=14",
+      "validation": {
+        "threshold": 0.3431,
+        "accuracy": 0.7215,
+        "precision": 0.361,
+        "recall": 0.6776,
+        "f1": 0.471,
+        "roc_auc": 0.7663,
+        "pr_auc": 0.4522,
+        "brier": 0.1428,
+        "confusion_matrix": {
+          "tn": 2390,
+          "fp": 878,
+          "fn": 236,
+          "tp": 496
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "class_weight",
+      "params_label": "max_depth=3",
+      "validation": {
+        "threshold": 0.5245,
+        "accuracy": 0.739,
+        "precision": 0.3721,
+        "recall": 0.6202,
+        "f1": 0.4652,
+        "roc_auc": 0.7652,
+        "pr_auc": 0.4564,
+        "brier": 0.1806,
+        "confusion_matrix": {
+          "tn": 2502,
+          "fp": 766,
+          "fn": 278,
+          "tp": 454
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "class_weight",
+      "params_label": "max_depth=5",
+      "validation": {
+        "threshold": 0.4731,
+        "accuracy": 0.748,
+        "precision": 0.3794,
+        "recall": 0.5929,
+        "f1": 0.4627,
+        "roc_auc": 0.7564,
+        "pr_auc": 0.4437,
+        "brier": 0.1634,
+        "confusion_matrix": {
+          "tn": 2558,
+          "fp": 710,
+          "fn": 298,
+          "tp": 434
+        }
+      }
+    },
+    {
+      "model": "logistic_regression",
+      "imbalance": "smote",
+      "params_label": "C=0.1",
+      "validation": {
+        "threshold": 0.6134,
+        "accuracy": 0.7857,
+        "precision": 0.4326,
+        "recall": 0.5478,
+        "f1": 0.4834,
+        "roc_auc": 0.7763,
+        "pr_auc": 0.4689,
+        "brier": 0.1884,
+        "confusion_matrix": {
+          "tn": 2742,
+          "fp": 526,
+          "fn": 331,
+          "tp": 401
+        }
+      }
+    },
+    {
+      "model": "logistic_regression",
+      "imbalance": "smote",
+      "params_label": "C=1.0",
+      "validation": {
+        "threshold": 0.615,
+        "accuracy": 0.7863,
+        "precision": 0.4334,
+        "recall": 0.5464,
+        "f1": 0.4834,
+        "roc_auc": 0.7762,
+        "pr_auc": 0.4686,
+        "brier": 0.1884,
+        "confusion_matrix": {
+          "tn": 2745,
+          "fp": 523,
+          "fn": 332,
+          "tp": 400
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "smote",
+      "params_label": "max_depth=8",
+      "validation": {
+        "threshold": 0.3983,
+        "accuracy": 0.7408,
+        "precision": 0.3717,
+        "recall": 0.6038,
+        "f1": 0.4602,
+        "roc_auc": 0.7552,
+        "pr_auc": 0.4165,
+        "brier": 0.148,
+        "confusion_matrix": {
+          "tn": 2521,
+          "fp": 747,
+          "fn": 290,
+          "tp": 442
+        }
+      }
+    },
+    {
+      "model": "random_forest",
+      "imbalance": "smote",
+      "params_label": "max_depth=14",
+      "validation": {
+        "threshold": 0.3477,
+        "accuracy": 0.7568,
+        "precision": 0.3898,
+        "recall": 0.582,
+        "f1": 0.4668,
+        "roc_auc": 0.7622,
+        "pr_auc": 0.4374,
+        "brier": 0.1344,
+        "confusion_matrix": {
+          "tn": 2601,
+          "fp": 667,
+          "fn": 306,
+          "tp": 426
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "smote",
+      "params_label": "max_depth=3",
+      "validation": {
+        "threshold": 0.2993,
+        "accuracy": 0.7788,
+        "precision": 0.4192,
+        "recall": 0.5423,
+        "f1": 0.4729,
+        "roc_auc": 0.7692,
+        "pr_auc": 0.4614,
+        "brier": 0.126,
+        "confusion_matrix": {
+          "tn": 2718,
+          "fp": 550,
+          "fn": 335,
+          "tp": 397
+        }
+      }
+    },
+    {
+      "model": "xgboost",
+      "imbalance": "smote",
+      "params_label": "max_depth=5",
+      "validation": {
+        "threshold": 0.2982,
+        "accuracy": 0.787,
+        "precision": 0.4312,
+        "recall": 0.5137,
+        "f1": 0.4688,
+        "roc_auc": 0.7588,
+        "pr_auc": 0.4515,
+        "brier": 0.1279,
+        "confusion_matrix": {
+          "tn": 2772,
+          "fp": 496,
+          "fn": 356,
+          "tp": 376
+        }
+      }
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "usage_change_pct",
+      "mean_abs_shap": 0.3083,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "days_since_last_recharge",
+      "mean_abs_shap": 0.3019,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "recharge_amount_change_pct",
+      "mean_abs_shap": 0.1809,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "inactive_days_last_30",
+      "mean_abs_shap": 0.1638,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "activity_ratio",
+      "mean_abs_shap": 0.1489,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "internet_speed_mbps",
+      "mean_abs_shap": 0.1368,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "sms_per_month",
+      "mean_abs_shap": 0.1308,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "tenure_months",
+      "mean_abs_shap": 0.1284,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "call_drop_rate_pct",
+      "mean_abs_shap": 0.1206,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "has_secondary_sim",
+      "mean_abs_shap": 0.1115,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "recharge_frequency_per_month",
+      "mean_abs_shap": 0.0793,
+      "direction": "higher -> less risk"
+    },
+    {
+      "feature": "arpu",
+      "mean_abs_shap": 0.0792,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "days_since_last_usage",
+      "mean_abs_shap": 0.061,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "recharge_delay_ratio",
+      "mean_abs_shap": 0.0551,
+      "direction": "higher -> more risk"
+    },
+    {
+      "feature": "circle",
+      "mean_abs_shap": 0.0519,
+      "direction": null
+    }
+  ],
+  "segments": {
+    "chosen_k": 3,
+    "silhouette_by_k": {
+      "3": 0.1696,
+      "4": 0.1426,
+      "5": 0.1506,
+      "6": 0.1459
+    },
+    "profiles": [
+      {
+        "segment": "Regular customers",
+        "customers": 7428,
+        "share": 0.3714,
+        "churn_rate": 0.2167,
+        "avg_arpu": 182.4,
+        "avg_data_gb": 4.7,
+        "avg_call_minutes": 527.0,
+        "avg_network_issue_score": 0.17,
+        "avg_activity_ratio": 0.88,
+        "avg_tenure_months": 28.7
+      },
+      {
+        "segment": "Heavy data users",
+        "customers": 6892,
+        "share": 0.3446,
+        "churn_rate": 0.1687,
+        "avg_arpu": 358.9,
+        "avg_data_gb": 25.0,
+        "avg_call_minutes": 306.0,
+        "avg_network_issue_score": 0.18,
+        "avg_activity_ratio": 0.9,
+        "avg_tenure_months": 28.4
+      },
+      {
+        "segment": "High-value customers",
+        "customers": 5680,
+        "share": 0.284,
+        "churn_rate": 0.1558,
+        "avg_arpu": 622.4,
+        "avg_data_gb": 12.0,
+        "avg_call_minutes": 493.0,
+        "avg_network_issue_score": 0.18,
+        "avg_activity_ratio": 0.89,
+        "avg_tenure_months": 28.6
+      }
+    ]
+  },
+  "figures": [
+    "eda_class_balance.png",
+    "eda_churn_by_category.png",
+    "eda_feature_distributions.png",
+    "eda_correlation.png",
+    "eda_missing_values.png",
+    "model_comparison.png",
+    "model_curves.png",
+    "model_confusion_matrix.png",
+    "shap_global_importance.png"
+  ]
+}

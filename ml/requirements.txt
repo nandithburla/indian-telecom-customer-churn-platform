@@ -1,6 +1,14 @@
-# Packages needed to generate data and train the model.
+# Packages needed to generate data, train, evaluate and explain the models.
 # Versions are pinned so training gives the same result everywhere.
 numpy==2.5.5
 pandas==3.1.1
 scikit-learn==1.9.1
 joblib==1.6.0
+# Gradient-boosted trees. The "-cpu" build is much smaller (no GPU libraries).
+xgboost-cpu==3.4.1
+# SHAP explanations (global feature importance and per-customer reasons).
+shap==0.54.1
+# SMOTE oversampling, used ONLY on the training split.
+imbalanced-learn==0.14.2
+# Charts for the EDA and evaluation reports.
+matplotlib==3.11.2
