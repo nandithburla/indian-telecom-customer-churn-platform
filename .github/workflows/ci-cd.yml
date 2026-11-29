@@ -1,0 +1,204 @@
+# CI/CD pipeline:
+# push -> tests + model quality gate -> Docker build -> Trivy scan -> ECR -> EKS
+#
+# The deploy job only runs when the repository variable AWS_DEPLOY_ENABLED is "true".
+# Until AWS is set up, the pipeline still tests, trains, builds and scans every push.
+name: CI/CD
+
+# Runs on every push and pull request to main, and can be started by hand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Default permission: read the code only. Jobs ask for more only when needed.
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+  NODE_VERSION: "24"
+
+jobs:
+  # ---------------------------------------------------------------
+  # Job 1: generate data, train the model (with quality gate), run API tests.
+  # ---------------------------------------------------------------
+  backend-and-model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install packages
+        run: |
+          pip install -r ml/requirements.txt
+          pip install -r backend/requirements-dev.txt
+
+      # Same seed as local development, so CI trains on the same simulated data.
+      - name: Generate simulated dataset
+        run: python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
+
+      # Fails the whole pipeline if ROC-AUC or recall is below the minimum.
+      # The model version is the short Git commit, so every deployment is traceable.
+      - name: Train model and check quality gate
+        run: python -m ml.training.train
+        env:
+          MODEL_VERSION: ${{ github.sha }}
+
+      - name: Run API tests
+        working-directory: backend
+        run: pytest -q
+
+      # Passes the approved model to the Docker job.
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: models/
+          retention-days: 7
+
+  # ---------------------------------------------------------------
+  # Job 2: make sure the React app builds.
+  # ---------------------------------------------------------------
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+  # ---------------------------------------------------------------
+  # Job 3: build both images and scan them. Runs only if jobs 1 and 2 passed.
+  # ---------------------------------------------------------------
+  build-and-scan:
+    needs: [backend-and-model, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download approved model
+        uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: models/
+
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t churn-backend:${{ github.sha }} .
+
+      - name: Build frontend image
+        run: docker build -t churn-frontend:${{ github.sha }} ./frontend
+
+      # Fails the pipeline if an image has a CRITICAL vulnerability that has a fix.
+      # Pinned to a v-prefixed release tag (see the 2026 trivy-action security advisory).
+      - name: Scan backend image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: churn-backend:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Scan frontend image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: churn-frontend:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      # Saves both images so the deploy job pushes exactly what was scanned.
+      - name: Save images
+        run: docker save churn-backend:${{ github.sha }} churn-frontend:${{ github.sha }} -o images.tar
+
+      - name: Upload images
+        uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.tar
+          retention-days: 1
+
+  # ---------------------------------------------------------------
+  # Job 4: push to ECR and deploy to EKS. Only for pushes to main, when enabled.
+  # ---------------------------------------------------------------
+  deploy:
+    needs: build-and-scan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # Needed for OIDC: GitHub gives AWS a short-lived token, so no AWS keys are stored.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download scanned images
+        uses: actions/download-artifact@v4
+        with:
+          name: images
+
+      - name: Load images
+        run: docker load -i images.tar
+
+      # Logs in to AWS by assuming an IAM role (OIDC). The role ARN is a GitHub secret.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Tags each image with its ECR address and the commit SHA, then pushes it.
+      - name: Push images to ECR
+        run: |
+          REGISTRY=${{ steps.ecr.outputs.registry }}
+          for APP in backend frontend; do
+            docker tag churn-$APP:${{ github.sha }} $REGISTRY/churn-$APP:${{ github.sha }}
+            docker push $REGISTRY/churn-$APP:${{ github.sha }}
+          done
+
+      - name: Connect kubectl to EKS
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+
+      # Applies our manifests, then points both Deployments at the new ECR images.
+      - name: Deploy to EKS
+        run: |
+          REGISTRY=${{ steps.ecr.outputs.registry }}
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/
+          kubectl -n churn-platform set image deployment/backend backend=$REGISTRY/churn-backend:${{ github.sha }}
+          kubectl -n churn-platform set image deployment/frontend frontend=$REGISTRY/churn-frontend:${{ github.sha }}
+          kubectl -n churn-platform rollout status deployment/backend --timeout=180s
+          kubectl -n churn-platform rollout status deployment/frontend --timeout=180s
+
+      # Confirms the running API reports the model version we just built.
+      - name: Verify deployed model version
+        run: |
+          INFO=$(kubectl -n churn-platform exec deploy/backend -- \
+            python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/api/model-info').read().decode())")
+          echo "$INFO"
+          echo "$INFO" | grep -q "${{ github.sha }}"
