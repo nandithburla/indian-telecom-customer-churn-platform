@@ -1,0 +1,25 @@
+# Python virtual environment and caches (rebuilt on each machine)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated data and trained models (rebuilt from code with a fixed seed)
+data/*.csv
+models/*.joblib
+models/*.json
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Local secrets and environment files (only .env.example is committed)
+.env
+*.pem
+kubeconfig*
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

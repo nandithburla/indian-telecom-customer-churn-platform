@@ -1,0 +1,103 @@
+# Indian Telecom Customer Churn Prediction and Retention Platform
+
+A cloud-native platform that predicts which Indian prepaid telecom customers are likely
+to leave, and is built to explain why, estimate revenue at risk, and suggest a retention
+action. It is containerised with Docker, deployed on Kubernetes (local cluster → AWS EKS),
+automated with GitHub Actions, and monitored with Prometheus and Grafana.
+
+> **Data notice:** The dataset is **simulated** by `ml/data_generation/generate_dataset.py`.
+> It is not real Jio, Airtel, Vi or BSNL customer data.
+
+## Current status
+
+**Stage 1 — thin application + DevOps pipeline** (in progress)
+
+| Part | Status |
+|---|---|
+| Simulated dataset generator (fixed seed) | ✅ Basic version |
+| Baseline model (Logistic Regression) with quality gate | ✅ |
+| FastAPI backend: `/api/predict`, `/api/model-info`, health, `/metrics` | ✅ 10 pytest tests |
+| React prediction page | ✅ |
+| Docker images + docker-compose | ✅ |
+| Kubernetes manifests (local cluster) | ✅ |
+| Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Config written |
+| GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Written, not yet run on GitHub |
+| AWS ECR + EKS deployment | ⏳ Needs AWS setup |
+
+**Stage 2** (main ML work): realistic data, tariff-hike dataset, EDA, model comparison,
+SHAP, revenue at risk, recommendations, circle-wise analysis, CSV bulk prediction, drift
+detection, controlled retraining.
+
+## Architecture
+
+See [docs/architecture.md](docs/architecture.md) for the full diagram and folder structure.
+
+```
+React (Nginx) ──/api──► FastAPI + ML model ──/metrics──► Prometheus ──► Grafana
+                                                             └──► Alertmanager
+GitHub push ──► GitHub Actions ──► tests ─► model quality gate ─► Docker build ─► Trivy ─► ECR ─► EKS
+```
+
+## Run locally
+
+### 1. Python environment, data and model
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (Linux/macOS: source .venv/bin/activate)
+pip install -r ml/requirements.txt -r backend/requirements-dev.txt
+
+python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
+python -m ml.training.train
+```
+
+### 2. Backend and tests
+
+```bash
+cd backend
+pytest -q
+uvicorn app.main:app --reload --port 8000     # API docs: http://localhost:8000/docs
+```
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                                   # http://localhost:5173
+```
+
+### 4. Docker (both services together)
+
+```bash
+docker compose up --build                     # http://localhost:8088
+```
+
+### 5. Local Kubernetes (Docker Desktop)
+
+```bash
+kubectl --context docker-desktop apply -f k8s/namespace.yaml
+kubectl --context docker-desktop apply -f k8s/
+kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 8089:80
+# open http://localhost:8089
+```
+
+Monitoring setup: see [docs/monitoring.md](docs/monitoring.md).
+
+## Project structure
+
+```
+.github/workflows/   CI/CD pipeline
+backend/             FastAPI app (routes, schemas, services, monitoring) + tests
+frontend/            React app + Nginx config
+ml/                  Dataset generator, training, shared feature list
+k8s/                 Kubernetes manifests for the app
+helm/                Helm values for Prometheus/Grafana and metrics-server
+monitoring/          ServiceMonitor, alert rules, Grafana dashboards
+docs/                Architecture, monitoring and viva notes
+```
+
+## Tech stack
+
+Python · pandas · scikit-learn · FastAPI · React · Docker · Kubernetes · Helm ·
+GitHub Actions · Trivy · Amazon ECR · Amazon EKS · Prometheus · Grafana · Alertmanager

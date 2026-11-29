@@ -1,0 +1,10 @@
+# Files Docker should NOT send into the build (keeps builds fast and images clean).
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+frontend/node_modules
+frontend/dist
+data
+.env
+docs
