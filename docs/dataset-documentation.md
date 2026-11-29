@@ -8,45 +8,55 @@
 
 Real customer-level telecom data is private and protected. Public sources (such as TRAI reports)
 only publish totals per operator and circle. Simulation lets us build and demonstrate the full
-platform with realistic prepaid behaviour, and the same pipeline would retrain on real data.
+platform with realistic prepaid behaviour. The same pipeline would retrain on real data without code changes.
 
 ## How to generate it
 
 ```bash
-python -m ml.data_generation.generate_dataset                         # baseline, seed 42
-python -m ml.data_generation.generate_dataset --scenario tariff_hike   # seed 4242
+python -m ml.data_generation.generate_dataset                         # normal period, seed 42
+python -m ml.data_generation.generate_dataset --scenario tariff_hike   # tariff hike, seed 4242
 ```
 
 | File | Scenario | Rows | Churn rate |
 |---|---|---|---|
-| `data/telecom_customers.csv` | Normal period | 20,080 (20,000 + 80 duplicates) | 17.3% |
-| `data/telecom_customers_tariff_hike.csv` | After a hypothetical tariff hike | 20,080 | 22.2% |
+| `data/telecom_customers.csv` | Normal period | 20,080 (20,000 + 80 duplicates) | 18.3% |
+| `data/telecom_customers_tariff_hike.csv` | After a hypothetical tariff hike | 20,080 | 23.3% |
 
-The same seed always produces exactly the same file. CSV files are not committed to Git.
+The same seed always produces exactly the same file. A test checks this. CSV files are not committed to Git.
 
 ## Churn definition (project rule)
 
 Indian telecom customers are mostly **prepaid**, so there is no contract end date. We define churn as:
 
-> **churned = 1** if the customer makes **no recharge AND has no usage for the full 60 days**
+> **churned = 1** if the customer makes **no recharge AND has no usage for 60 consecutive days**
 > after the observation window, **or** the customer **ports out** to another operator (MNP).
 
 This is **our own project assumption**, not an official TRAI or industry definition.
-"Partly inactive" customers (for example, no recharge for 45 days but still using the SIM)
-are **not** churners under this rule.
+
+**Inactivity is kept separate from confirmed churn.** The `activity_status` column has four values:
+
+| activity_status | Meaning | Churn label | Customers (normal period) |
+|---|---|---|---|
+| `active` | Normal activity | 0 | 15,759 |
+| `partially_inactive` | No usage for 15+ days, but not the full 60 | **0** | 583 |
+| `inactive_60_days` | No recharge and no usage for 60 days | 1 | 2,599 |
+| `ported_out` | Number moved to another operator | 1 | 1,059 |
+
+(Counts after duplicate removal; 20,000 customers.)
 
 ## How the simulation works
 
-1. **Profile:** operator, circle, plan type and tenure are drawn for each customer.
+1. **Profile:** operator, circle, plan type and tenure.
 2. **Hidden tendency:** each customer gets a hidden "disengagement tendency". The model never
    sees it, only its side effects (longer recharge gaps, falling usage, inactive days), as in real life.
-3. **Observation features:** 3-month behaviour (recharges, usage, network quality, complaints).
-4. **Next 60 days:** activity is simulated. Fully disengaged customers stop. Some only slow down.
+3. **Observation features:** 3-month behaviour (recharges, usage, network quality, complaints,
+   customer care contacts, price changes).
+4. **Next 60 days:** activity is simulated. Fully disengaged customers stop; some only slow down.
    A small share of engaged customers also go silent, and some disengaging customers port out.
+   Bad network makes porting more likely.
 5. **Label:** the churn rule above is applied to the simulated next-60-day activity.
 6. **Noise and overlap:** random noise is added at every step, so churners and non-churners
-   overlap. A quick check model reaches only ~0.76 ROC-AUC. The data is predictable, but not
-   unrealistically easy.
+   overlap. The best model reaches ROC-AUC ≈ 0.79. The data is predictable, but not unrealistically easy.
 
 ## Columns
 
@@ -54,25 +64,30 @@ are **not** churners under this rule.
 
 | Column | Type | Meaning |
 |---|---|---|
+| `customer_id` | text | Identifier (never used as a feature) |
 | `operator` | text | Jio, Airtel, Vi or BSNL (equal shares, not real market shares) |
-| `circle` | text | One of the 22 Indian telecom circles |
+| `circle` | text | One of the 22 Indian telecom circles (mapped to states for state-wise analysis) |
 | `plan_type` | text | data_heavy, balanced, voice_heavy, budget |
 | `tenure_months` | int | Months with the operator |
 | `arpu` | float | Average monthly revenue from the customer (Rs) |
 | `avg_recharge_amount` | float | Average recharge value (Rs) |
 | `recharge_frequency_per_month` | float | Recharges per month |
 | `days_since_last_recharge` | int | Days since the last recharge |
-| `recharge_amount_change_pct` | float | Last month's recharge vs the previous two months (%) |
+| `recharge_amount_change_pct` | float | Last month's recharge value vs the previous two months (%) |
+| `recharge_frequency_change_pct` | float | Last month's number of recharges vs the previous two months (%) |
 | `data_usage_gb_per_month` | float | Mobile data used per month (GB) |
 | `call_minutes_per_month` | float | Voice minutes per month |
 | `sms_per_month` | int | SMS sent per month |
 | `usage_change_pct` | float | Last month's usage vs the previous two months (%) |
+| `days_since_last_usage` | int | Days since the SIM was last used |
 | `call_drop_rate_pct` | float | Share of calls dropped (%) |
 | `signal_strength_dbm` | float | Average signal strength (dBm; closer to 0 is better) |
 | `internet_speed_mbps` | float | Average data speed (Mbps) |
 | `complaints_last_90d` | int | Customer complaints in the last 90 days |
+| `customer_service_calls_90d` | int | All customer-care contacts in the last 90 days (complaints are a subset) |
 | `inactive_days_last_30` | int | Days in the last 30 with no activity |
 | `has_secondary_sim` | 0/1 | Customer also uses another operator's SIM |
+| `tariff_hike_exposure_pct` | float | Price increase of the customer's plan in the last 90 days (%) |
 
 ### Engineered features (calculated inside the model pipeline)
 
@@ -82,39 +97,44 @@ are **not** churners under this rule.
 | `network_issue_score` | sum of excess call drops, weak signal and slow data (0 = no problems) | One clear number for network experience |
 | `activity_ratio` | 1 − inactive days ÷ 30 | Share of recent days the SIM was used |
 
+Engineered features are calculated by `ml/features.py` inside the saved model pipeline, so
+training and the API always use exactly the same formulas.
+
 ### Label and label-source columns (never model inputs)
 
 | Column | Meaning |
 |---|---|
 | `days_without_recharge_next_60` | Simulated days without a recharge in the next 60 days |
 | `days_without_usage_next_60` | Simulated days without usage in the next 60 days |
-| `churn_type` | active, inactive_60_days, or ported_out |
+| `activity_status` | active, partially_inactive, inactive_60_days, ported_out |
+| `porting_status` | 1 if the number was ported out |
 | `churned` | **Target**: 1 = churned under the project rule |
 
-The label-source columns describe the **future**. Using them as inputs would be **data
-leakage** (the model would see the answer), so the training code excludes them, and a test
-checks this.
+These columns describe the **future**. Using them as inputs would be **data leakage** (the
+model would see the answer), so the training code excludes them, and a test checks this.
 
 ## Built-in data-quality problems (on purpose)
 
-| Problem | Amount | Handled by |
+| Problem | Amount (normal period) | Handled by |
 |---|---|---|
-| Missing values | ~2.5% signal, ~2% speed, ~1% complaints | Median imputation in the pipeline |
-| Duplicate rows | 0.4% | Removed before training |
-| Outliers | 0.3% extreme data users (×8) | Kept as genuine heavy users. Tree models are robust to them, and the linear model uses scaling |
+| Missing values | 522 signal, 402 speed, 201 complaints | Median imputation inside the pipeline (learned from training data only) |
+| Duplicate rows | 80 (0.4%) | Removed before splitting (`ml/data_prep.py`) |
+| Outliers | 0.3% extreme data users (×8) | Reported (IQR rule) and kept as genuine heavy users. Scaling for the linear model, trees are robust |
+| Invalid values | none generated | `validate()` checks categories and ranges; the API rejects bad input |
 
 ## Tariff-hike scenario
 
-A **hypothetical** price rise, for demonstrating drift detection:
-- Recharge amounts are about 18% higher, and recharges are about 7% less frequent.
+A **hypothetical** price rise, for demonstrating behaviour change and drift:
+- Most plans go up 10–25% (`tariff_hike_exposure_pct` averages 14.9% vs 0.7%), recharge amounts rise about 18%, and recharges are about 7% less frequent.
 - Recharges are 4 days later on average, and dual-SIM use is slightly higher.
 - Price-sensitive (budget and voice-heavy) customers become more likely to disengage.
 
-The result is a clear shift in feature distributions **and** a higher churn rate (22.2% vs 17.3%).
+The result is a clear shift in feature distributions (max PSI 4.83) **and** a higher churn rate (23.3% vs 18.3%).
 
 ## Limitations
 
 - Simulated relationships reflect our assumptions, so a model trained here learns those assumptions.
-- Real operator data would need retraining, and could show different important factors.
+  For example, the churn signal is mostly additive, which is why the linear model performs best.
+- Real operator data would need retraining and could show different important factors.
 - The simulated churn rate is higher than typical real monthly prepaid churn. That keeps enough
   churners for training and evaluation.

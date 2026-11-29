@@ -29,6 +29,18 @@ non-root user 101.
 
 **Result (Trivy 0.70.0, same settings as CI):** 0 CRITICAL, 0 HIGH.
 
+## Re-scan after the ML platform upgrade (version 2.0)
+
+The backend image now also contains XGBoost (`xgboost-cpu` 3.4.1), SHAP 0.54.1 and
+python-multipart 0.0.34. Re-scanned with Trivy 0.70.0 (CI settings):
+
+| Image | CRITICAL | HIGH | Change |
+|---|---|---|---|
+| Backend | 0 | 53 | None: the new packages added no findings |
+| Frontend | 0 | 0 | None |
+
+`pip-audit` on all requirements files: no known vulnerabilities. `npm audit`: 0 vulnerabilities.
+
 ## Backend image: 0 CRITICAL; 6 fixable HIGH fixed, 53 HIGH remain (no fix available yet)
 
 The backend always passed the gate (0 CRITICAL). The first report listed 59 HIGH findings.

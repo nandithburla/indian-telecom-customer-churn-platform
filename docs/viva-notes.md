@@ -1,154 +1,131 @@
-# Viva Notes — Stage 1
+# Viva Notes
 
-Short answers for likely faculty questions, grouped by module.
+Short, simple answers to likely questions, grouped by topic.
+
+## 0. The 60-second pitch
+
+> "Indian telecom operators lose prepaid customers silently: people just stop recharging or port
+> their number. My platform predicts which customers will churn, explains **why** for each customer
+> using SHAP, puts them into Low/Medium/High risk using thresholds chosen on validation data,
+> estimates the **revenue at risk**, and suggests a **retention action**. I compared 18 models
+> (Logistic Regression, Random Forest, XGBoost, each with three imbalance strategies) and picked
+> the best on validation data, with a quality gate before deployment. It is packaged with Docker,
+> deployed with Helm on Kubernetes with autoscaling, tested and security-scanned in a GitHub Actions
+> pipeline, and monitored with Prometheus and Grafana, including **data drift** and real-outcome
+> model performance. The data is simulated, because real customer data is private."
 
 ---
 
-## 1. Dataset (`ml/data_generation/generate_dataset.py`)
-
-**What:** A script that creates 5,000 simulated prepaid customers with recharge, usage,
-network-quality and activity features, plus a churn label.
-
-**How the label is made:** Each customer gets a hidden "risk score". Long recharge gaps,
-call drops, inactivity, falling usage, weak signal and slow internet raise it, and long
-tenure lowers it. Random noise is added. The score becomes a probability (sigmoid),
-and the label is drawn from that probability.
+## 1. Dataset
 
 | Question | Answer |
 |---|---|
-| Is this real Jio/Airtel data? | No. Customer-level telecom data is private. The data is simulated, and the project says so everywhere. |
-| Why a fixed seed? | The same command always gives the same data, so results can be reproduced and CI trains on identical data. |
-| Why add noise? | Without noise the model would find the rules perfectly, which is unrealistic. Noise means some customers behave unpredictably, like real people. |
-| Didn't the model just learn your own rules? | Yes, partly. The data is there to show the platform works end to end. On real operator data, the same pipeline would retrain without code changes. |
-| Why are operators equally likely? | In Stage 1 we avoid building market assumptions into the data. Stage 2 will use verified TRAI figures with the reporting period cited. |
+| Is the data real? | No, it is simulated by my generator with a fixed seed. Customer-level telecom data is private. I never claim it is Jio/Airtel/Vi/BSNL data. |
+| How do you define churn for prepaid? | My project rule: no recharge AND no usage for 60 consecutive days, or ported out. It is an assumption, not an official definition. |
+| What is "partially inactive"? | Customers who stopped using the SIM for 15+ days but not 60. They are **not** churners, so inactivity is kept separate from confirmed churn. |
+| How did you keep it realistic? | A hidden tendency that the model never sees, random noise at every step, overlapping groups, missing values, duplicates and outliers. The best ROC-AUC is about 0.79, not an unrealistic 0.99. |
+| What is data leakage and how do you prevent it? | Using information from the future as an input. The next-60-day columns, porting status and activity status are only used to build the label; a guard function and a test make sure they are never features. |
+| Why a tariff-hike dataset? | To simulate a behaviour change (higher prices, later recharges) and show that drift detection notices it. |
 
----
-
-## 2. Model training (`ml/training/train.py`)
-
-**What:** Trains a scikit-learn Pipeline (OneHotEncoder + StandardScaler + Logistic
-Regression), evaluates it on a 20% test set, checks a quality gate, and saves the model with metadata.
+## 2. ML pipeline
 
 | Question | Answer |
 |---|---|
-| Why Logistic Regression first? | It's simple, fast and explainable: a good baseline. Stage 2 compares it with Random Forest and XGBoost. |
-| Why a Pipeline? | Preprocessing and the model are saved together, so the API applies exactly the same preprocessing as training. That avoids training/serving mismatch. |
-| Why `class_weight="balanced"`? | Churners are the minority. Balancing makes the model pay more attention to them, which improves recall. |
-| Why not only accuracy? | With imbalanced data a model can look accurate while missing most churners. We report precision, recall, F1, ROC-AUC and the confusion matrix. |
-| What is recall here? | Of all customers who really churned, how many we caught. Missing a churner costs more than a false alarm. |
-| What is ROC-AUC? | How well the model ranks churners above non-churners across all thresholds. 0.5 = random, 1.0 = perfect. |
-| What is the quality gate? | Minimum ROC-AUC 0.70 and recall 0.60. If the model scores lower, training exits with an error and CI stops, so a weak model is never deployed. |
-| What is `stratify=y`? | It keeps the same churn percentage in the training and test sets. |
+| Why split train/validation/test? | Train fits the models. **Validation** chooses the model and the thresholds. **Test** is used once at the end for an honest score. |
+| Why one scikit-learn Pipeline? | Feature engineering, imputation, encoding and the model are saved together, so the API applies exactly the same steps as training. |
+| How do you handle imbalance (18% churners)? | I compared no rebalancing, class weights and SMOTE. SMOTE is applied **only to training data**, after the split, so the validation and test sets stay real. |
+| Did SMOTE help? | Not for the best model. It shifted the probabilities (worse calibration) without improving PR-AUC. That is an honest result: rebalancing isn't automatically better. |
+| Which model won and why? | Logistic Regression (C=0.1). It had the highest validation PR-AUC (0.472) and the best calibration. The trees were close but not better, because the churn signal in this data is mostly additive. |
+| Why not choose by accuracy? | A model that says "nobody churns" is 82% accurate and useless. I chose by PR-AUC, which focuses on finding churners. |
+| What is PR-AUC? | The area under the precision-recall curve. Random guessing gives about 0.18 here (the churn rate), and we get 0.47. |
+| What are your test results? | ROC-AUC 0.7875, PR-AUC 0.4698, recall 64%, precision 40% at threshold 0.214. |
+| How did you choose the thresholds? | On validation data. Medium risk catches 80% of churners (prob ≥ 0.1275). High risk means at least 60% of flagged customers churn (prob ≥ 0.4444). The decision threshold is the best F1 (0.2139). |
+| What is the quality gate? | Minimum ROC-AUC 0.72, PR-AUC 0.40 and recall 0.60 on test. If a check fails, training exits with an error and CI stops, so nothing is deployed. |
 
----
-
-## 3. Backend API (`backend/app/`)
-
-| File | Role |
-|---|---|
-| `main.py` | Creates the app, loads the model at startup, connects routes and middleware |
-| `core/config.py` | Settings from environment variables (model path, risk thresholds) |
-| `schemas/customer.py` | Pydantic input/output models with value ranges |
-| `services/predictor.py` | Loads the model, predicts the probability, assigns the risk level |
-| `api/routes/*.py` | HTTP endpoints only |
-| `monitoring/metrics.py` | Prometheus counters, histograms and gauges |
-
-| Endpoint | Purpose |
-|---|---|
-| `POST /api/predict` | Churn probability + Low/Medium/High risk |
-| `GET /api/model-info` | Active model version and its test metrics |
-| `GET /api/options` | Valid operators and circles for the form |
-| `GET /api/health/live` | Liveness probe |
-| `GET /api/health/ready` | Readiness probe (ready only after the model loads) |
-| `GET /metrics` | Prometheus metrics |
+## 3. Explainability, segments, business logic
 
 | Question | Answer |
 |---|---|
-| Why separate routes and services? | Routes handle HTTP, services hold the logic. The logic can be tested and reused without HTTP. |
-| What happens with bad input? | Pydantic rejects wrong types or out-of-range values with a 422 error before the model runs. Unknown operators or circles also get 422. |
-| Why load the model at startup? | Loading once is fast. Loading on every request would be slow. |
-| Liveness vs readiness? | Liveness = "is the process alive?" (if not, restart it). Readiness = "can it serve traffic?" (if not, stop sending requests, but don't restart). |
-| How are risk levels decided? | Probability ≥ 0.65 → High, ≥ 0.35 → Medium, otherwise Low. The thresholds are configurable through the ConfigMap. |
+| What is SHAP? | It splits one prediction into contributions per feature. Red bars push the risk up and green bars push it down. Averaging absolute values over many customers gives global importance. |
+| Does SHAP prove causes? | No. It explains what the **model** learned, not what causes churn in reality. |
+| Top features? | Usage change, days since last recharge, recharge amount change, inactive days, activity ratio, internet speed. |
+| How does segmentation work? | K-Means on scaled behaviour features. k = 3 to 6 was tested and k = 3 had the best silhouette score (0.17): Regular, Heavy data users, High-value. A score of 0.17 means the groups overlap; they describe tendencies. |
+| Revenue at risk? | Monthly ARPU × 12 months × churn probability. Twelve months is an assumed planning horizon. It is expected exposure, not guaranteed loss. |
+| How are recommendations made? | Transparent rules. For example, network issues among the top SHAP reasons lead to a network complaint follow-up, a late recharge to a reminder, and High risk with high ARPU to an urgent retention review. Their effect has not been measured; that would need an A/B test. |
 
-**Tests:** `backend/tests/test_api.py` has 10 pytest tests (valid prediction, invalid input,
-health, model-info, options, metrics, and a sanity check that a risky customer scores higher than a safe one).
-
----
-
-## 4. Frontend (`frontend/`)
-
-React (Vite) app with a prediction form and a result card. All API calls are in
-`src/api/client.js`. Dropdown values come from `/api/options`, so they are never hardcoded.
+## 4. Drift, monitoring of the model, retraining
 
 | Question | Answer |
 |---|---|
-| How does the frontend reach the API? | It calls relative `/api/...` paths. In development, Vite's proxy forwards them to port 8000. In Docker or Kubernetes, Nginx forwards them to the `backend` service. |
-| Why Nginx? | After `npm run build` the app is just static files. Nginx serves them efficiently and acts as a reverse proxy for `/api`. |
+| What is data drift? | New input data is distributed differently from the training data. |
+| How do you measure it? | PSI per feature: Σ(new% − old%) × ln(new% / old%). Below 0.1 is stable, 0.1–0.25 moderate, above 0.25 significant. |
+| Does drift mean the model is worse? | No. The tariff-hike data had PSI 4.8 (huge drift), but on its real outcomes PR-AUC was 0.53, better than at training. Only labelled outcomes can show degradation. |
+| How do you check real performance? | Upload a CSV with real outcomes to `/api/monitoring/outcomes`. The API compares it with training-time metrics, flags a PR-AUC drop over 0.05, and Prometheus can alert on it. |
+| How does controlled retraining work? | Train a candidate on new labelled data. `promote.py` checks the gate and compares it with production on the same labelled evaluation set. It is promoted only if it isn't worse. Every decision is logged. |
+| How do you roll back? | `python -m ml.training.promote --rollback <version>` for the model, or `helm rollback` for the deployment. |
+| Model versioning? | Each version has the date, dataset fingerprint, algorithm, hyperparameters and metrics, stored in `models/registry/<version>/`. CI uses the Git commit as the version, and `/api/model-info` shows it. |
 
----
-
-## 5. Docker
-
-| Question | Answer |
-|---|---|
-| Why is requirements.txt copied before the code? | Docker caches layers. If only the code changes, the slow `pip install` layer is reused. |
-| What is a multi-stage build (frontend)? | Stage 1 uses Node to build the app. Stage 2 copies only the built files into Nginx. The final image has no Node or source code, so it's smaller and safer. |
-| Why a non-root user? | If someone breaks into the container, they don't get root permissions. |
-| Why is the model inside the image? | Each image is a complete, versioned unit: code + approved model. Rolling back the image also rolls back the model. |
-| Why is pip removed from the backend image? | pip is only needed to install packages during the build. It carried old private copies of msgpack, setuptools and urllib3, which caused 5 HIGH CVEs. Removing it after `pip install` and `pip check` fixed them. It also stops anyone from installing extra packages into a running container. |
-| What does `pip check` do? | It verifies that all installed packages have compatible versions of their dependencies. If anything conflicts, the build fails. |
-| Why upgrade only libzstd1 and not all OS packages? | It was the only OS package with a security fix available. `--only-upgrade libzstd1` changes just that package (a Debian security patch, same upstream version), so nothing else in the image changes unexpectedly. |
-| Why are 53 HIGH findings still there? | They are in Debian base packages with no fix released yet (46), or Debian deferred the fix (7). We can't fix them ourselves. CI rebuilds from a fresh base image on every push, so fixes arrive automatically once Debian publishes them, and the Trivy report keeps them visible. |
-| Why did the frontend need a different base image? | The official nginx-unprivileged project moved from `nginxinc/` to `nginx/` on Docker Hub, so the old name stopped getting security updates. The new name provides nginx 1.30.8, which fixes 4 CRITICAL nginx CVEs. |
-
----
-
-## 6. Kubernetes (`k8s/`)
-
-| Resource | Why |
-|---|---|
-| Namespace | Keeps all project resources together |
-| Deployment (backend, frontend) | Rolling updates with zero downtime, self-healing. The frontend has 2 replicas. The backend's pod count is managed by the HPA |
-| kustomization.yaml | Applies all manifests with `kubectl apply -k k8s/`. On EKS it swaps in the ECR images before applying |
-| Service `backend` (ClusterIP) | Stable internal name `backend:8000`, reachable only inside the cluster |
-| Service `frontend` (LoadBalancer) | Public entry point (an AWS load balancer on EKS) |
-| ConfigMap | Risk thresholds outside the image |
-| ServiceAccount | Least privilege: no Kubernetes API token mounted |
-| HPA | Scales backend pods from 2 to 6 when CPU is above 70% |
+## 5. Backend and frontend
 
 | Question | Answer |
 |---|---|
-| What are requests and limits? | Requests = guaranteed resources (used for scheduling and HPA %). Limits = the maximum a container may use. |
-| What does `maxUnavailable: 0` do? | During an update a new pod must be ready before an old one is removed, so there's no downtime. |
-| Why `readOnlyRootFilesystem`? | An attacker can't write files into the container. |
-| What does HPA need? | metrics-server to read CPU usage, and CPU requests on the pods. |
-| How did you test the HPA? | `k8s/demo/load-test-job.yaml` runs 16 threads sending predictions for 3 minutes. In our local test, CPU went far above the 70% target and the HPA scaled the backend from 2 to 4 to 6 pods. 47,689 requests, 0 failed. When the load stops, it scales back down after a cool-down period. |
+| Why FastAPI? | Fast, automatic input validation with Pydantic, and automatic Swagger docs at `/docs`. |
+| How is the code organised? | Routes only handle HTTP; `ModelService` holds the ML logic; schemas validate input; config comes from environment variables. |
+| How is the model loaded? | Once at startup into memory, together with the SHAP explainer, segmenter and analytics. The readiness probe reports "ready" only after that. |
+| How do you protect bulk uploads? | `.csv` only, max 10 MB and 25,000 rows, read in memory, columns/categories/ranges validated, clear error codes (413/415/422). |
+| What do you log? | One JSON line per request (route, status, duration). Never customer data. |
+| How does the frontend get data? | Every number comes from the API. Pages are lazy-loaded, and every page has loading, error and empty states. |
 
----
-
-## 7. CI/CD (`.github/workflows/ci-cd.yml`)
-
-**Flow:** push → train + quality gate + pytest → frontend build → Docker build →
-Trivy scan → push to ECR → deploy to EKS → verify model version.
+## 6. Docker, Kubernetes, Helm, HPA
 
 | Question | Answer |
 |---|---|
-| How are AWS credentials handled? | With OIDC. GitHub gets a short-lived token by assuming an IAM role. No AWS keys are stored anywhere. |
-| What does Trivy do? | It scans images for known vulnerabilities (CVEs). A report step lists all HIGH and CRITICAL findings, for visibility only. A separate gate step fails the pipeline if a CRITICAL issue has a fix available. |
-| Why pin actions to commit SHAs? | A tag like `v1` can be moved to point at different code. That happened to trivy-action in 2026. A full commit SHA can't change, so the pipeline always runs exactly the code we reviewed. |
-| Why no `replicas` in the backend Deployment? | The HPA controls the pod count. If the Deployment also set replicas, every `kubectl apply` would reset the count and undo the autoscaling. |
-| How does the EKS deploy use the ECR image? | The pipeline adds an `images:` section to `k8s/kustomization.yaml` on the runner. Kustomize writes the ECR image into the manifests before anything is applied, so the cluster never sees a wrong image. |
-| Why tag images with the commit SHA? | Every running image can be traced back to the exact code and model that built it. |
-| How do you know the deployment worked? | `kubectl rollout status` waits for healthy pods. The pipeline then calls `/api/model-info` inside the pod and checks it reports the new version. |
+| Why Docker? | The same image runs on a laptop, in CI and on EKS. |
+| Why remove pip from the backend image? | It's only needed for building. It carried old library copies (5 HIGH CVEs), and removing it also stops anyone installing packages into a running container. |
+| Why a multi-stage frontend build? | Node builds the app; only the static files go into a small non-root Nginx image. |
+| Why Helm? | One reusable chart with different values per environment (local vs EKS). It has releases and `helm rollback`. |
+| What is in the chart? | Deployments, Services, HPA, ConfigMap, optional Secret and Ingress, a ServiceMonitor, and a ServiceAccount without an API token. |
+| Liveness vs readiness vs startup probe? | Startup: allows time to load the model. Readiness: send traffic only when ready. Liveness: restart if the process stops responding. |
+| How does the HPA work? | It reads CPU from metrics-server and adds pods above 70% of the requested CPU (2 to 6 pods). The load test scaled it from 2 to 4 to 6 pods with 0 failed requests. |
+| Why no `replicas` in the backend Deployment? | The HPA owns the pod count. A fixed number would reset the scaling on every deploy. |
+| Security settings? | Non-root users, no capabilities, read-only filesystem for the backend, internal-only backend Service. |
 
----
+## 7. CI/CD and security
+
+| Question | Answer |
+|---|---|
+| What does the pipeline do? | Generates data, runs ML tests, trains with the quality gate, promotes, runs API tests and frontend tests, builds images, runs the Trivy report and gate, then (when enabled) pushes to ECR, runs Helm on EKS and verifies the model version. |
+| What stops a bad release? | Any failing test, the ML quality gate, the promotion check or the Trivy gate stops all later steps. Helm `--atomic` rolls back a failed upgrade. |
+| How does GitHub log in to AWS? | OIDC: GitHub gets a short-lived token for an IAM role limited to this repo's `main` branch. No AWS keys are stored. |
+| Why pin actions to commit SHAs? | A tag can be moved to malicious code (as happened to trivy-action in 2026); a commit SHA can't. |
+| Trivy results? | Frontend: 0 HIGH / 0 CRITICAL. Backend: 0 CRITICAL; 53 HIGH in Debian packages with no fix yet, documented. The gate fails only on CRITICAL with an available fix. |
 
 ## 8. Monitoring
 
 | Question | Answer |
 |---|---|
-| How does Prometheus find our app? | A ServiceMonitor tells it to scrape `/metrics` on the `backend` Service every 15 seconds. |
-| What custom metrics do we expose? | Request count, request latency, predictions by risk/operator/circle, churn probability distribution, and the active model version. |
-| Counter vs gauge vs histogram? | Counter only goes up (total requests). Gauge goes up and down (model info, replicas). Histogram groups values into buckets (latency, probabilities). |
-| What is PromQL `rate()`? | The per-second increase of a counter over a time window, e.g. requests per second. |
-| Why Helm for Prometheus? | The stack is dozens of resources. Helm installs and upgrades them as one release, with our settings in a values file. |
+| How does Prometheus find the API? | Through the ServiceMonitor in the Helm chart, which scrapes `/metrics` on each backend pod every 15 s. |
+| What dashboards are there? | Infrastructure (nodes, pods, CPU, memory, network, restarts, HPA), Application (traffic, latency, errors, availability, endpoints) and ML (predictions, risk mix, operators/circles, probability distribution, model version, drift, live vs training quality). |
+| What alerts? | API down, high error rate, slow responses, crash-looping pods, HPA at max, significant drift, measured performance drop and high-risk spike. None fires on a healthy, idle system. |
+| Counter vs gauge vs histogram? | A counter only goes up (requests). A gauge goes up and down (PSI, model info). A histogram groups values into buckets (latency, probabilities). |
+
+## 9. AWS (planned demo)
+
+| Question | Answer |
+|---|---|
+| What would run on AWS? | ECR (images), EKS (2 × t3.medium nodes) and one load balancer for the frontend. No NAT gateway. |
+| Cost? | About $2 for an 8-hour demo day; about $160/month if left running. So it's created on the day and deleted the same day (cleanup in `docs/eks-setup.md`). |
+| Is it deployed now? | Not yet. It needs valid AWS credentials and budget approval; everything else is prepared. |
+
+## 10. Limitations and future work
+
+- Simulated data: real operator data would need retraining and might show different drivers.
+- Precision is 40%: one in every 2–3 flagged customers really churns.
+- The segments overlap (silhouette 0.17).
+- Recommendations are rules, not proven to reduce churn.
+- **Future work:**
+  - A/B testing of retention offers
+  - uplift modelling (who is persuadable)
+  - a real label feed
+  - login with Admin and Analyst roles
+  - Alertmanager e-mail/Slack notifications

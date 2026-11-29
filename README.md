@@ -1,131 +1,171 @@
 # Indian Telecom Customer Churn Prediction and Retention Platform
 
-A cloud-native platform that predicts which Indian prepaid telecom customers are likely
-to leave, and is built to explain why, estimate revenue at risk, and suggest a retention
-action. It is containerised with Docker, deployed on Kubernetes (local cluster → AWS EKS),
-automated with GitHub Actions, and monitored with Prometheus and Grafana.
+An end-to-end machine-learning platform for Indian **prepaid** telecom. It predicts which customers
+will churn, **explains why** (SHAP), ranks them by **risk and revenue at risk**, **recommends
+retention actions**, segments customers and **monitors data drift and model quality**. It is deployed
+with Docker, Helm and Kubernetes, automated with GitHub Actions and monitored with Prometheus and Grafana.
 
-> **Data notice:** The dataset is **simulated** by `ml/data_generation/generate_dataset.py`.
-> It is not real Jio, Airtel, Vi or BSNL customer data.
+> **Data notice:** all customer data is **simulated** (`ml/data_generation/`). It is not real
+> Jio, Airtel, Vi or BSNL customer data, and operator differences are random simulation effects.
 
-## Current status
+![Executive dashboard](docs/images/dashboard.png)
 
-**Stage 1 — thin application + DevOps pipeline** (in progress)
+## Problem statement
 
-| Part | Status |
+Prepaid customers rarely "cancel"; they simply stop recharging or port their number to another
+operator. Retention teams need to know **who** is likely to leave, **why**, **how much revenue** is
+at stake and **what to do**, early enough to act. A plain churn score answers only the first question.
+
+**Project churn definition:** no recharge **and** no usage for 60 consecutive days, **or** ported out.
+This is our own assumption, not an official definition. Partial inactivity is tracked separately.
+
+## What the platform does
+
+| Capability | How |
 |---|---|
-| Simulated dataset generator (fixed seed) | ✅ Basic version |
-| Baseline model (Logistic Regression) with quality gate | ✅ |
-| FastAPI backend: `/api/predict`, `/api/model-info`, health, `/metrics` | ✅ 10 pytest tests |
-| React prediction page | ✅ |
-| Docker images + docker-compose | ✅ |
-| Kubernetes manifests (local cluster) | ✅ Running on Docker Desktop Kubernetes |
-| HPA autoscaling | ✅ Scaled 2 → 6 pods in a local load test |
-| Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Verified locally |
-| GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Runs on every push to `main`. The ECR/EKS deploy job stays off until AWS is set up. Scan results: [docs/security-findings.md](docs/security-findings.md) |
-| AWS ECR + EKS deployment | ⏳ Needs AWS setup ([docs/eks-setup.md](docs/eks-setup.md)) |
+| Churn probability | Best of 18 candidates (Logistic Regression, Random Forest, XGBoost × none / class-weight / SMOTE) |
+| Risk level | Low / Medium / High from thresholds **chosen on validation data** |
+| Explanation | SHAP: per-customer reasons and global importance (not causal proof) |
+| Retention actions | Transparent rules driven by each customer's top SHAP risk factors |
+| Revenue at risk | Monthly ARPU × 12 months × probability (expected exposure, not guaranteed loss) |
+| Segmentation | K-Means (k chosen by silhouette score) |
+| Analytics | Operator, circle, state, segment, recharge, usage, network, complaint and tariff-hike analysis |
+| Bulk prediction | CSV upload → scored CSV download |
+| Drift and quality | PSI drift per feature; real-outcome evaluation; Prometheus alerts |
+| Controlled retraining | Quality gate → candidate vs production comparison → promotion or rejection → rollback |
 
-**Stage 2** (main ML work): realistic data, tariff-hike dataset, EDA, model comparison,
-SHAP, revenue at risk, recommendations, circle-wise analysis, CSV bulk prediction, drift
-detection, controlled retraining.
+## Results (simulated data, test split, used once)
+
+| Metric | Value |
+|---|---|
+| Selected model | Logistic Regression (C=0.1, no resampling), the best validation PR-AUC and best calibrated |
+| ROC-AUC | **0.7875** |
+| PR-AUC | **0.4698** (random ≈ 0.18) |
+| Recall / precision | **64.3% / 40.1%** at threshold 0.214 |
+| Quality gate | ROC-AUC ≥ 0.72, PR-AUC ≥ 0.40, recall ≥ 0.60: **passed** |
+
+The trees were close but not better on this data. Full comparison and discussion:
+[docs/model-evaluation.md](docs/model-evaluation.md).
+
+![Model insights](docs/images/model-insights.png)
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for the full diagram and folder structure.
-
 ```
-React (Nginx) ──/api──► FastAPI + ML model ──/metrics──► Prometheus ──► Grafana
-                                                             └──► Alertmanager
-GitHub push ──► GitHub Actions ──► tests ─► model quality gate ─► Docker build ─► Trivy ─► ECR ─► EKS
+Browser ─► React + Nginx ─/api─► FastAPI + ModelService (model, SHAP, segments, analytics, drift)
+                                         │ /metrics
+                                         ▼
+                        Prometheus ─► Grafana (infra · app · ML dashboards) ─► Alertmanager
+
+git push ─► GitHub Actions: data → ML tests → train + quality gate → promote → API + UI tests
+          → Docker build → Trivy report/gate → ECR → Helm deploy to EKS → verify model version
 ```
 
-## Prerequisites
+Details: [docs/architecture.md](docs/architecture.md).
 
-| Tool | Version used | Needed for |
-|---|---|---|
-| Python | 3.14 | ML training and backend (the pinned scikit-learn needs a recent Python) |
-| Node.js / npm | 24 / 11 | Frontend |
-| Docker Desktop | with **Kubernetes enabled** | Containers and the local cluster |
-| kubectl | 1.36 | Kubernetes commands (includes kustomize, `-k`) |
-| Helm | 4.x | Installing Prometheus, Grafana and metrics-server |
-| AWS CLI + eksctl | latest | Only for the cloud demo ([docs/eks-setup.md](docs/eks-setup.md)) |
+## Technology stack
 
-> Windows note: if `docker` prints nothing in PowerShell, check for a stray file named
-> `docker` without an extension in `C:\Windows\System32` that hides the real command.
+| Area | Tools |
+|---|---|
+| ML | Python 3.14, pandas, scikit-learn, XGBoost (`xgboost-cpu`), imbalanced-learn (SMOTE), SHAP, matplotlib |
+| Backend | FastAPI, Pydantic, Uvicorn, prometheus-client, JSON logging |
+| Frontend | React 19, Vite, React Router, Recharts |
+| Testing | pytest (67 tests), Vitest + Testing Library (10), end-to-end script (13 checks) |
+| DevOps | Git, GitHub Actions (SHA-pinned), Docker, Trivy, Helm, Kubernetes, HPA |
+| Cloud | Amazon ECR, Amazon EKS, IAM with GitHub OIDC (no stored keys) |
+| Monitoring | Prometheus, PromQL, Grafana, Alertmanager (kube-prometheus-stack) |
 
-## Run locally
+## Quick start
 
-### 1. Python environment, data and model
+Prerequisites: Python 3.14, Node.js 24, Docker Desktop (with Kubernetes for option 3), kubectl, Helm.
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate            # Windows  (Linux/macOS: source .venv/bin/activate)
-pip install -r ml/requirements.txt -r backend/requirements-dev.txt
+# 1. Environment, data and model
+python -m venv .venv && .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+python -m ml.data_generation.generate_dataset
+python -m ml.data_generation.generate_dataset --scenario tariff_hike
+python -m ml.training.train                               # prints the candidate version
+python -m ml.training.promote --version <version>
 
-python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
-python -m ml.training.train
+# 2a. Docker Compose (simplest)
+docker compose up --build                                 # http://localhost:8088
+
+# 2b. Or Kubernetes (Docker Desktop) with Helm
+docker compose build
+helm --kube-context docker-desktop upgrade --install churn helm/churn-platform \
+  -n churn-platform --create-namespace -f helm/churn-platform/values-local.yaml --wait
+kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 8089:80   # http://localhost:8089
 ```
 
-Train the model before running the backend, its tests or Docker. They all need `models/`.
-Optional settings: copy `.env.example` to `.env`. It works unchanged.
-
-### 2. Backend and tests
+Tests:
 
 ```bash
-cd backend
-pytest -q
-uvicorn app.main:app --reload --port 8000     # API docs: http://localhost:8000/docs
+pytest ml/tests -q            # 26 ML tests
+cd backend && pytest -q       # 41 API tests
+cd frontend && npm test       # 10 UI tests
+python scripts/e2e_test.py --base-url http://localhost:8088   # 13 end-to-end checks
 ```
 
-### 3. Frontend
+Swagger API docs: http://localhost:8000/docs. Monitoring setup: [docs/monitoring-guide.md](docs/monitoring-guide.md).
+HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
 
-```bash
-cd frontend
-npm install
-npm run dev                                   # http://localhost:5173
-```
+![Customer analytics](docs/images/analytics.png)
 
-### 4. Docker (both services together)
+## Frontend sections
 
-```bash
-docker compose up --build                     # http://localhost:8088
-```
+1. **Executive dashboard:** customers, churn, high risk, revenue at risk, operator comparison.
+2. **Customer prediction:** form (or load by ID) → probability, risk, SHAP reasons, actions.
+3. **Prediction explanation:** pick customers (sorted by revenue at risk) and see why they are at risk.
+4. **Customer analytics:** operators, circles and states, segments, recharge/usage/network/complaints, revenue at risk, tariff-hike impact.
+5. **Bulk prediction:** CSV upload, validation, results and CSV download.
+6. **Model insights:** 18-model comparison, curves, confusion matrix, SHAP importance, thresholds, live drift, outcome evaluation, model history.
 
-### 5. Local Kubernetes (Docker Desktop)
+## DevOps and security
 
-Build the images first (`docker compose build`). Docker Desktop's cluster can use them directly.
+- **CI/CD:** every push runs data generation, ML tests, training with the quality gate, controlled
+  promotion, API and UI tests, image builds and Trivy. The deploy job (ECR → Helm on EKS → model
+  version check) runs on `main` when `AWS_DEPLOY_ENABLED=true`.
+- **Kubernetes:** non-root containers with no capabilities, a read-only backend filesystem,
+  startup/readiness/liveness probes, resource limits, an HPA (2–6 pods) and an internal-only backend.
+- **Security scans:** frontend has **0 HIGH / 0 CRITICAL**. Backend has **0 CRITICAL**, with 53 HIGH in
+  Debian packages that have no fix yet, documented in [docs/security-findings.md](docs/security-findings.md).
+- **No secrets in Git:** AWS access uses GitHub OIDC; all actions are pinned to commit SHAs.
 
-```bash
-kubectl --context docker-desktop apply -k k8s/
-kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 8089:80
-# open http://localhost:8089
-```
+## Documentation
 
-`-k` applies everything listed in `k8s/kustomization.yaml`, with the namespace first.
+| Document | Contents |
+|---|---|
+| [dataset-documentation.md](docs/dataset-documentation.md) | Data dictionary, churn rule, simulation, data-quality issues, tariff scenario |
+| [ml-methodology.md](docs/ml-methodology.md) | Pipeline, imbalance, selection, thresholds, SHAP, segments, drift, retraining |
+| [model-evaluation.md](docs/model-evaluation.md) | All 18 candidates, test results, confusion matrix, importance, limitations |
+| [api-documentation.md](docs/api-documentation.md) | Every endpoint, errors, Prometheus metrics |
+| [architecture.md](docs/architecture.md) | Components, flows, folder structure, technology choices |
+| [deployment-guide.md](docs/deployment-guide.md) | Local, Compose, Kubernetes/Helm, CI/CD, AWS cost estimate |
+| [eks-setup.md](docs/eks-setup.md) | Step-by-step EKS, OIDC role, monitoring and cleanup |
+| [monitoring-guide.md](docs/monitoring-guide.md) | Dashboards, alert rules, PromQL, troubleshooting |
+| [security-findings.md](docs/security-findings.md) | Trivy results and fixes |
+| [testing-report.md](docs/testing-report.md) | Actual test results |
+| [viva-notes.md](docs/viva-notes.md) | Questions and answers for the viva |
 
-HPA demo (sends load for 3 minutes, then watch pods being added):
+## Project status
 
-```bash
-kubectl --context docker-desktop apply -f k8s/demo/load-test-job.yaml
-kubectl --context docker-desktop -n churn-platform get hpa backend --watch
-```
+| Item | Status |
+|---|---|
+| Dataset, ML pipeline, SHAP, segments, recommendations, revenue at risk, drift, retraining | ✅ Done and tested |
+| Backend API, bulk CSV, React frontend (6 sections) | ✅ Done and tested |
+| Docker, Trivy, Helm, Kubernetes, HPA, Prometheus, Grafana, alerts | ✅ Verified locally (Docker Desktop) |
+| GitHub Actions CI | ✅ Runs on every push |
+| AWS ECR/EKS deployment | ⏳ Prepared, not performed (needs AWS credentials and budget approval) |
 
-Monitoring setup: see [docs/monitoring.md](docs/monitoring.md).
+## Limitations
 
-## Project structure
+- Simulated data: real operator data would need retraining and may show different drivers.
+- Moderate precision (about 40%); overlapping segments (silhouette 0.17).
+- Recommendations are rules whose effect on churn has not been measured.
+- No login and no Alertmanager e-mail/Slack receiver yet.
 
-```
-.github/workflows/   CI/CD pipeline
-backend/             FastAPI app (routes, schemas, services, monitoring) + tests
-frontend/            React app + Nginx config
-ml/                  Dataset generator, training, shared feature list
-k8s/                 Kubernetes manifests for the app (+ demo/ load test)
-helm/                Helm values for Prometheus/Grafana and metrics-server
-monitoring/          ServiceMonitor, alert rules, Grafana dashboards
-docs/                Architecture, monitoring, EKS setup and viva notes
-```
+## Future improvements
 
-## Tech stack
-
-Python · pandas · scikit-learn · FastAPI · React · Docker · Kubernetes · Helm ·
-GitHub Actions · Trivy · Amazon ECR · Amazon EKS · Prometheus · Grafana · Alertmanager
+A/B testing of retention offers, uplift modelling, a real label feed for continuous evaluation,
+role-based login (Admin and Analyst), Alertmanager notifications and an EKS deployment for the demo.

@@ -44,7 +44,7 @@ prometheus:
 
 grafana:
   # No password is written here. The chart creates a random admin password
-  # and stores it in a Kubernetes Secret (see docs/monitoring.md to read it).
+  # and stores it in a Kubernetes Secret (see docs/monitoring-guide.md to read it).
   adminUser: admin
 
   # The sidecar loads every ConfigMap labelled grafana_dashboard="1" as a dashboard,

@@ -19,8 +19,10 @@ export function rupees(value) {
   return `₹${num(v)}`;
 }
 
-// "days_since_last_recharge" -> "Days since last recharge"
+// "days_since_last_recharge" -> "Days since last recharge", "pr_auc" -> "PR-AUC"
 export const label = (name) => {
+  const metric = { pr_auc: "PR-AUC", roc_auc: "ROC-AUC" }[name];
+  if (metric) return metric;
   const text = String(name).replaceAll("_", " ").replace(/\bpct\b/, "%").replace(/\bgb\b/, "GB").replace(/\barpu\b/, "ARPU");
   return text.charAt(0).toUpperCase() + text.slice(1);
 };

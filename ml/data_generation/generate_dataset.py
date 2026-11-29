@@ -3,7 +3,7 @@
 IMPORTANT: every row is made up by this script. None of it is real Jio, Airtel,
 Vi or BSNL customer data, and operator/circle effects are random, not real-world.
 
-How the simulation works (short version, details in docs/dataset.md):
+How the simulation works (short version, details in docs/dataset-documentation.md):
 1. Each customer gets a profile (operator, circle, plan type, tenure).
 2. A HIDDEN "disengagement tendency" is drawn. The model never sees it directly,
    only its side effects (longer recharge gaps, falling usage...), like in real life.

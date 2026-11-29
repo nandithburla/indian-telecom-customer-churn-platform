@@ -35,11 +35,16 @@ The names must stay `churn-backend` and `churn-frontend`, because the workflow u
 
 ```bash
 eksctl create cluster --name <CLUSTER_NAME> --region <REGION> \
-  --nodegroup-name workers --node-type t3.medium --nodes 2 --managed
+  --nodegroup-name workers --node-type t3.medium --nodes 2 --managed \
+  --vpc-nat-mode Disable
 ```
 
 Two `t3.medium` nodes have enough room for the app (up to 6 backend pods) plus the
 monitoring stack. Creating the cluster takes about 15–20 minutes.
+
+`--vpc-nat-mode Disable` stops eksctl from creating a **NAT gateway** (billed per hour plus per GB).
+The nodes then sit in public subnets, which is acceptable for a short demo. Pods stay protected:
+only the frontend LoadBalancer is exposed, and the backend Service is ClusterIP (internal only).
 
 ## 4. Let GitHub log in to AWS with OIDC (no stored keys)
 
@@ -165,8 +170,8 @@ helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
 manager and kube-proxy. AWS manages these on EKS and Prometheus cannot reach them, so
 leaving them on would only create false `TargetDown` alerts.
 
-**Our ServiceMonitor, alert rules and dashboard** (after the app has been deployed once,
-so the `churn-platform` namespace exists):
+**Our alert rules and dashboards** (after the app has been deployed once by the pipeline,
+so the `churn-platform` namespace exists; the app's Helm chart already contains the ServiceMonitor):
 
 ```bash
 kubectl apply -k monitoring/

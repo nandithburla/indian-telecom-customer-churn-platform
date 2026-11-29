@@ -8,6 +8,10 @@ import { RISK_COLORS, label, num, pct, rupees } from "../utils/format.js";
 const BLUE = "#2f6fdc";
 const GREY = "#9aa8bd";
 
+// Charts draw immediately (no grow-in animation): numbers are visible at once,
+// and screenshots and tests always show the final chart.
+const ANIMATE = false;
+
 // Number formats for chart axes and tooltips.
 const FORMATS = {
   pct: (v) => pct(v),
@@ -29,9 +33,9 @@ export function BarSeries({ data, x, y, valueType = "number", height = 260, colo
           textAnchor={rotate ? "end" : "middle"} height={rotate ? 90 : 30} />
         <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={60} domain={domain || [0, "auto"]} />
         <Tooltip formatter={(v, name) => [fmt(v), label(name)]} />
-        {y2 && <Legend formatter={label} />}
-        <Bar dataKey={y} fill={color} radius={[4, 4, 0, 0]} />
-        {y2 && <Bar dataKey={y2} fill={color2} radius={[4, 4, 0, 0]} />}
+        {y2 && <Legend formatter={label} verticalAlign="top" height={28} />}
+        <Bar dataKey={y} fill={color} radius={[4, 4, 0, 0]} isAnimationActive={ANIMATE} />
+        {y2 && <Bar dataKey={y2} fill={color2} radius={[4, 4, 0, 0]} isAnimationActive={ANIMATE} />}
       </BarChart>
     </ResponsiveContainer>
   );
@@ -47,7 +51,7 @@ export function RiskDonut({ distribution, height = 240 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2} isAnimationActive={ANIMATE}>
           {data.map((d) => <Cell key={d.name} fill={RISK_COLORS[d.name]} />)}
         </Pie>
         <Tooltip formatter={(v) => num(v)} />
@@ -68,7 +72,7 @@ export function ShapChart({ factors, height }) {
         <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 11 }} />
         <Tooltip formatter={(v) => [Number(v).toFixed(3), "SHAP contribution"]}
           labelFormatter={(l, p) => `${l} = ${p?.[0]?.payload?.value ?? "–"}`} />
-        <Bar dataKey="contribution">
+        <Bar dataKey="contribution" isAnimationActive={ANIMATE}>
           {data.map((d) => <Cell key={d.feature} fill={d.contribution > 0 ? "#d63b3b" : "#1e9e5a"} />)}
         </Bar>
       </BarChart>
@@ -88,8 +92,8 @@ export function CurveChart({ points, xLabel, yLabel, diagonal = false, color = B
         <YAxis domain={[0, 1]} tick={{ fontSize: 11 }}
           label={{ value: yLabel, angle: -90, position: "insideLeft", fontSize: 11 }} />
         <Tooltip formatter={(v) => Number(v).toFixed(3)} />
-        <Line dataKey="y" stroke={color} dot={false} strokeWidth={2} name={yLabel} />
-        {diagonal && <Line dataKey="d" stroke={GREY} dot={false} strokeDasharray="4 4" name="random" />}
+        <Line dataKey="y" stroke={color} dot={false} strokeWidth={2} name={yLabel} isAnimationActive={ANIMATE} />
+        {diagonal && <Line dataKey="d" stroke={GREY} dot={false} strokeDasharray="4 4" name="random" isAnimationActive={ANIMATE} />}
       </LineChart>
     </ResponsiveContainer>
   );
