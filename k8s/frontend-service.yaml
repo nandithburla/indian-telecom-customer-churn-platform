@@ -1,0 +1,18 @@
+# Exposes the frontend to users.
+# type LoadBalancer: on Docker Desktop it opens http://localhost:80,
+# on EKS AWS creates a public load balancer with its own URL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: churn-platform
+  labels:
+    app: frontend
+spec:
+  type: LoadBalancer
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

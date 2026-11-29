@@ -1,0 +1,27 @@
+# Runs the whole app locally with one command:
+#   docker compose up --build
+# Then open http://localhost:8088
+# (Train the model first: models/ must contain churn_model.joblib.)
+
+services:
+  # FastAPI + ML model.
+  backend:
+    build:
+      context: .                     # project root, so models/ can be copied
+      dockerfile: backend/Dockerfile
+    image: churn-backend:local
+    ports:
+      - "8000:8000"                  # also reachable directly for API docs at /docs
+    # Docker restarts the container if it stops unexpectedly.
+    restart: unless-stopped
+
+  # React app served by Nginx. It forwards /api to the backend service.
+  frontend:
+    build:
+      context: ./frontend
+    image: churn-frontend:local
+    ports:
+      - "8088:8080"                  # laptop port 8088 -> Nginx port 8080 in the container
+    depends_on:
+      - backend
+    restart: unless-stopped

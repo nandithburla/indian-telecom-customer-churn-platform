@@ -1,0 +1,6 @@
+# A namespace is a separate "folder" inside the cluster.
+# Keeping all our resources here makes them easy to find, monitor and delete.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: churn-platform

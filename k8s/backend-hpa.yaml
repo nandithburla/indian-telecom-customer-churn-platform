@@ -1,0 +1,25 @@
+# Horizontal Pod Autoscaler: adds backend pods when CPU is busy
+# and removes them when traffic drops.
+# Needs metrics-server in the cluster to read CPU usage.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: churn-platform
+spec:
+  # Which Deployment to scale.
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  # Never fewer than 2 pods (for availability), never more than 6 (for cost).
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    # Scale up when average CPU goes above 70% of the requested CPU (100m).
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
