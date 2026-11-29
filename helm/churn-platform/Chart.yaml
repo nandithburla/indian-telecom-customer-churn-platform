@@ -1,0 +1,10 @@
+# Helm chart for the churn platform (backend API + frontend).
+# One chart, different values files: values.yaml (defaults / EKS) and values-local.yaml (Docker Desktop).
+apiVersion: v2
+name: churn-platform
+description: Indian Telecom Customer Churn Prediction and Retention Platform (FastAPI + React)
+type: application
+# Chart version (changes when the chart templates change).
+version: 2.0.0
+# Application version (informational; the real image tag is set at deploy time).
+appVersion: "2.0.0"

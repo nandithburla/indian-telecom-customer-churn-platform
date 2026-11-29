@@ -1,0 +1,8 @@
+# Local overrides for Docker Desktop Kubernetes.
+#   helm upgrade --install churn helm/churn-platform -n churn-platform --create-namespace -f helm/churn-platform/values-local.yaml
+# Images are built locally with "docker compose build" (tag :local); Docker Desktop's cluster can use them directly.
+
+backend:
+  image: { repository: churn-backend, tag: local, pullPolicy: IfNotPresent }
+frontend:
+  image: { repository: churn-frontend, tag: local, pullPolicy: IfNotPresent }

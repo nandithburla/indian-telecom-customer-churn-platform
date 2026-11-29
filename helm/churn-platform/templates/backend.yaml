@@ -1,0 +1,144 @@
+# ---------- Backend: FastAPI + ML model ----------
+# Identity the pods run as. The app never calls the Kubernetes API, so the
+# API token is not mounted (least privilege). No RBAC roles are needed.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: churn-app
+  labels: {{- include "churn.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+# Non-secret settings for the API (kept outside the image).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  labels: {{- include "churn.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.backend.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+{{- if .Values.secrets }}
+---
+# Optional secrets, only created when values are passed at install time.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secrets
+  labels: {{- include "churn.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  {{- range $key, $value := .Values.secrets }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels: {{- include "churn.labels" . | nindent 4 }}
+    app: backend
+spec:
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.backend.replicas }}
+  {{- end }}
+  # (With the HPA enabled, "replicas" is left out on purpose: the HPA owns the pod count.)
+  # Rolling update: a new pod must be ready before an old one is removed (no downtime).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+      annotations:
+        # Restarts pods automatically when the ConfigMap content changes.
+        checksum/config: {{ toJson .Values.backend.config | sha256sum }}
+    spec:
+      serviceAccountName: churn-app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+          envFrom:
+            - configMapRef: { name: backend-config }
+            {{- if .Values.secrets }}
+            - secretRef: { name: backend-secrets }
+            {{- end }}
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          # Startup: loading the model and SHAP explainer can take a few seconds.
+          # Liveness/readiness checks only start after this probe succeeds (up to 2 minutes).
+          startupProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          # Readiness: receive traffic only once the model is loaded.
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: http }
+            periodSeconds: 10
+          # Liveness: restart the container if it stops responding.
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            {{- include "churn.containerSecurity" . | nindent 12 }}
+            readOnlyRootFilesystem: true
+---
+# Stable internal address http://backend:8000 (Nginx forwards /api here).
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels: {{- include "churn.labels" . | nindent 4 }}
+    app: backend
+spec:
+  type: ClusterIP
+  selector: { app: backend }
+  ports:
+    - name: http
+      port: {{ .Values.backend.port }}
+      targetPort: http
+{{- if .Values.hpa.enabled }}
+---
+# Adds backend pods when average CPU is above the target, removes them when load drops.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  labels: {{- include "churn.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: backend }
+  minReplicas: {{ .Values.hpa.minReplicas }}
+  maxReplicas: {{ .Values.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ .Values.hpa.targetCPUUtilizationPercentage }} }
+{{- end }}
+{{- if .Values.serviceMonitor.enabled }}
+---
+# Tells Prometheus to scrape /metrics on every backend pod.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend
+  labels: {{- include "churn.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: { app: backend }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+{{- end }}

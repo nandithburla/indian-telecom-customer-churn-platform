@@ -1,0 +1,504 @@
+{
+  "uid": "churn-ml",
+  "title": "Churn Platform - 3. ML Model Monitoring",
+  "description": "Predictions, risk mix, model version, data drift (PSI) and model quality on labelled outcomes.",
+  "tags": [
+    "churn-platform"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active model version",
+      "type": "stat",
+      "description": "From the churn_model_info metric.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (model_version) (churn_model_info{namespace=\"churn-platform\"})",
+          "legendFormat": "{{model_version}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Predictions (last 1h)",
+      "type": "stat",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(churn_predictions_total{namespace=\"churn-platform\"}[1h])) or vector(0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Largest feature drift (PSI)",
+      "type": "stat",
+      "description": "PSI < 0.10 stable, 0.10-0.25 moderate, > 0.25 significant. Drift does not by itself mean lower accuracy.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(churn_drift_max_psi{namespace=\"churn-platform\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Revenue at risk scored (last 1h)",
+      "type": "stat",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(churn_revenue_at_risk_rupees_total{namespace=\"churn-platform\"}[1h])) or vector(0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyINR",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Predictions per second by source",
+      "type": "timeseries",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (source) (rate(churn_predictions_total{namespace=\"churn-platform\"}[2m]))",
+          "legendFormat": "{{source}}",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Risk level mix (last 1h)",
+      "type": "bargauge",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (risk_level) (increase(churn_predictions_total{namespace=\"churn-platform\"}[1h]))",
+          "legendFormat": "{{risk_level}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Predictions by operator (last 1h)",
+      "type": "bargauge",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operator) (increase(churn_predictions_total{namespace=\"churn-platform\"}[1h]))",
+          "legendFormat": "{{operator}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Top circles by predictions (last 1h)",
+      "type": "bargauge",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 12,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (circle) (increase(churn_predictions_total{namespace=\"churn-platform\"}[1h])))",
+          "legendFormat": "{{circle}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Churn probability distribution (last 1h)",
+      "type": "bargauge",
+      "description": "Cumulative histogram buckets of predicted probabilities.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (increase(churn_probability_bucket{namespace=\"churn-platform\"}[1h]))",
+          "legendFormat": "<= {{le}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Feature drift (PSI) - most shifted features",
+      "type": "bargauge",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, max by (feature) (churn_feature_drift_psi{namespace=\"churn-platform\"}))",
+          "legendFormat": "{{feature}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Model quality: live (labelled outcomes) vs training",
+      "type": "bargauge",
+      "description": "'live' appears only after labelled outcomes are uploaded (POST /api/monitoring/outcomes).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (metric) (churn_model_live_metric{namespace=\"churn-platform\",metric=~\"roc_auc|pr_auc|recall|precision\"})",
+          "legendFormat": "live {{metric}}",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "max by (metric) (churn_model_training_metric{namespace=\"churn-platform\"})",
+          "legendFormat": "training {{metric}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "textMode": "auto"
+      }
+    }
+  ]
+}
