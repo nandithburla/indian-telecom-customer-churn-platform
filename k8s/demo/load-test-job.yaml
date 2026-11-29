@@ -41,13 +41,14 @@ spec:
 
               url = "http://backend:8000/api/predict"
               body = json.dumps({
-                  "operator": "Airtel", "circle": "Delhi", "tenure_months": 12,
-                  "avg_recharge_amount": 299, "recharge_frequency_per_month": 1,
-                  "days_since_last_recharge": 45, "data_usage_gb_per_month": 8,
-                  "call_minutes_per_month": 300, "sms_per_month": 10,
-                  "call_drop_rate_pct": 4, "signal_strength_dbm": -95,
-                  "internet_speed_mbps": 8, "inactive_days_last_30": 12,
-                  "usage_change_pct": -20,
+                  "operator": "Airtel", "circle": "Delhi", "plan_type": "balanced", "tenure_months": 12,
+                  "arpu": 300, "avg_recharge_amount": 299, "recharge_frequency_per_month": 1,
+                  "days_since_last_recharge": 45, "recharge_amount_change_pct": -10,
+                  "recharge_frequency_change_pct": -5, "data_usage_gb_per_month": 8,
+                  "call_minutes_per_month": 300, "sms_per_month": 10, "usage_change_pct": -20,
+                  "days_since_last_usage": 3, "call_drop_rate_pct": 4, "signal_strength_dbm": -95,
+                  "internet_speed_mbps": 8, "complaints_last_90d": 1, "customer_service_calls_90d": 2,
+                  "inactive_days_last_30": 12, "has_secondary_sim": 1, "tariff_hike_exposure_pct": 0,
               }).encode()
               end = time.time() + int(os.environ["DURATION_SECONDS"])
               counts = {"ok": 0, "failed": 0}

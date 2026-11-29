@@ -67,8 +67,12 @@ INFRA = dashboard("churn-infra", "Churn Platform - 1. Kubernetes Infrastructure"
           0, 12, 12, 8, unit="cores", description="Pod-level cAdvisor series (container=\"\"), present on Docker Desktop and EKS."),
     panel(10, "Pod memory (working set)", "timeseries", [(f'sum by (pod) (container_memory_working_set_bytes{{{NS},container=""}})', "{{pod}}")],
           12, 12, 12, 8, unit="bytes"),
-    panel(11, "Pod network received", "timeseries", [(f"sum by (pod) (rate(container_network_receive_bytes_total{{{NS}}}[2m]))", "{{pod}}")],
-          0, 20, 12, 8, unit="Bps"),
+    panel(11, "Network traffic", "timeseries", [
+        ('sum by (instance) (rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|cni.*|flannel.*"}[2m]))', "node {{instance}} in"),
+        ('sum by (instance) (rate(node_network_transmit_bytes_total{device!~"lo|veth.*|docker.*|cni.*|flannel.*"}[2m]))', "node {{instance}} out"),
+        (f"sum by (pod) (rate(container_network_receive_bytes_total{{{NS}}}[2m]))", "pod {{pod}} in")],
+          0, 20, 12, 8, unit="Bps",
+          description="Node traffic from node-exporter. Per-pod traffic appears where the kubelet exposes it (e.g. EKS; not Docker Desktop)."),
     panel(12, "Backend replicas: current vs desired", "timeseries", [
         (f"kube_horizontalpodautoscaler_status_current_replicas{{{NS}}}", "current"),
         (f"kube_horizontalpodautoscaler_status_desired_replicas{{{NS}}}", "desired")], 12, 20, 12, 8, decimals=0),

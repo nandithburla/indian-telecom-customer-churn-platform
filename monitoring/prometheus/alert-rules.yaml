@@ -1,5 +1,6 @@
 # Alert rules. Prometheus checks these PromQL conditions continuously.
 # When a condition stays true for the "for" duration, Alertmanager is notified.
+# Every rule only fires on a real problem; none of them is meant to be always on.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -7,46 +8,89 @@ metadata:
   namespace: churn-platform
 spec:
   groups:
+    # ---------- Application ----------
     - name: churn-api
       rules:
         # No backend pod can be scraped -> the API is probably down.
         - alert: ChurnApiDown
           expr: absent(up{namespace="churn-platform", service="backend"} == 1)
           for: 2m
-          labels:
-            severity: critical
+          labels: { severity: critical }
           annotations:
             summary: "Churn API is down"
             description: "Prometheus cannot reach any backend pod for 2 minutes."
 
-        # More than 5% of requests are failing with server errors (5xx).
+        # More than 5% of requests fail with server errors (5xx), with real traffic.
         - alert: ChurnApiHighErrorRate
           expr: |
-            sum(rate(http_requests_total{namespace="churn-platform", status=~"5.."}[5m]))
-              /
-            sum(rate(http_requests_total{namespace="churn-platform"}[5m])) > 0.05
+            (sum(rate(http_requests_total{namespace="churn-platform", status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{namespace="churn-platform"}[5m])) > 0.05)
+            and sum(rate(http_requests_total{namespace="churn-platform"}[5m])) > 0.1
           for: 5m
-          labels:
-            severity: warning
+          labels: { severity: warning }
           annotations:
             summary: "Churn API error rate above 5%"
 
         # 95% of requests should finish within 1 second.
         - alert: ChurnApiSlowResponses
           expr: |
-            histogram_quantile(0.95,
-              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="churn-platform"}[5m]))
-            ) > 1
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="churn-platform", route!="/metrics"}[5m]))) > 1
           for: 5m
-          labels:
-            severity: warning
+          labels: { severity: warning }
           annotations:
             summary: "Churn API p95 latency above 1 second"
 
+    # ---------- Infrastructure ----------
+    - name: churn-infrastructure
+      rules:
         # A pod restarted more than 3 times in 15 minutes (crash loop).
         - alert: ChurnPodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="churn-platform"}[15m]) > 3
-          labels:
-            severity: warning
+          labels: { severity: warning }
           annotations:
             summary: "Pod {{ $labels.pod }} is restarting repeatedly"
+
+        # The autoscaler has been at its maximum for 10 minutes: not enough capacity.
+        - alert: ChurnBackendAtMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="churn-platform"}
+              >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="churn-platform"}
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Backend HPA is at its maximum replicas for 10 minutes"
+
+    # ---------- Machine learning ----------
+    - name: churn-ml
+      rules:
+        # Incoming customers look clearly different from the training data (PSI > 0.25).
+        # This metric only exists after the API has scored enough customers.
+        - alert: ChurnFeatureDriftSignificant
+          expr: max(churn_drift_max_psi{namespace="churn-platform"}) > 0.25
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Significant data drift (max PSI {{ $value | printf \"%.2f\" }})"
+            description: "Input data has shifted from the training data. Check model quality with labelled outcomes before retraining. Drift alone does not prove lower accuracy."
+
+        # Measured quality dropped: PR-AUC on labelled outcomes is 0.05+ below training.
+        # Only possible after outcomes were uploaded (POST /api/monitoring/outcomes).
+        - alert: ChurnModelPerformanceDegraded
+          expr: |
+            max(churn_model_training_metric{namespace="churn-platform", metric="pr_auc"})
+              - max(churn_model_live_metric{namespace="churn-platform", metric="pr_auc"}) > 0.05
+          labels: { severity: critical }
+          annotations:
+            summary: "Model PR-AUC on real outcomes dropped by more than 0.05"
+            description: "Train a candidate on recent labelled data and promote it only if it beats production."
+
+        # Unusually many High-risk predictions in the last 30 minutes (with enough volume).
+        - alert: ChurnHighRiskShareSpike
+          expr: |
+            (sum(increase(churn_predictions_total{namespace="churn-platform", risk_level="High"}[30m]))
+              / sum(increase(churn_predictions_total{namespace="churn-platform"}[30m])) > 0.5)
+            and sum(increase(churn_predictions_total{namespace="churn-platform"}[30m])) > 100
+          for: 10m
+          labels: { severity: info }
+          annotations:
+            summary: "More than half of recent predictions are High risk"
