@@ -1,0 +1,4 @@
+# Not needed inside the image. node_modules is reinstalled cleanly with npm ci.
+node_modules
+dist
+Dockerfile
