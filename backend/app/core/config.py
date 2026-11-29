@@ -2,6 +2,8 @@
 
 Values are read from environment variables (or a .env file), so the same
 code works on a laptop, in Docker and in Kubernetes. Only the settings change.
+Risk thresholds are NOT configured here: they are chosen on validation data during
+training and stored in the model metadata.
 """
 
 from pathlib import Path
@@ -19,26 +21,35 @@ ENV_FILES = (PROJECT_ROOT / ".env", PROJECT_ROOT / "backend" / ".env")
 
 class Settings(BaseSettings):
     # Name shown in the API docs.
-    app_name: str = "Indian Telecom Churn Prediction API"
+    app_name: str = "Indian Telecom Churn Prediction and Retention API"
 
-    # Where the trained model and its metadata are loaded from.
-    # Defaults work for local development. Docker/Kubernetes override them.
-    model_path: Path = PROJECT_ROOT / "models" / "churn_model.joblib"
-    model_metadata_path: Path = PROJECT_ROOT / "models" / "model_metadata.json"
+    # Folder with the production model and all its artifacts (see ml/registry.py).
+    model_dir: Path = PROJECT_ROOT / "models"
 
-    # Probability limits for the Low / Medium / High risk labels.
-    risk_medium_threshold: float = 0.35
-    risk_high_threshold: float = 0.65
+    # Planning horizon for revenue at risk (months of future revenue at stake).
+    revenue_horizon_months: int = 12
 
-    # Browser origins allowed to call the API (the React dev server).
+    # Bulk CSV upload limits (protect the server from very large files).
+    max_upload_mb: float = 10.0
+    max_bulk_rows: int = 25000
+
+    # How many recent customers are kept in memory to measure live data drift.
+    drift_window_size: int = 1000
+    # Live drift is recalculated after this many new customers have been scored.
+    drift_update_every: int = 50
+
+    # Logging level for the JSON logs (DEBUG, INFO, WARNING...).
+    log_level: str = "INFO"
+
+    # Browser origins allowed to call the API directly (the React dev server).
     cors_origins: list[str] = ["http://localhost:5173"]
 
     # Reads .env files if present. Real environment variables still take priority.
     model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore", protected_namespaces=())
 
-    # A relative model path (e.g. "models/churn_model.joblib") is treated as
-    # relative to the project root, not to whatever folder the server runs in.
-    @field_validator("model_path", "model_metadata_path")
+    # A relative path (e.g. "models") is treated as relative to the project root,
+    # not to whatever folder the server is started from.
+    @field_validator("model_dir")
     @classmethod
     def resolve_relative_path(cls, value: Path) -> Path:
         return value if value.is_absolute() else PROJECT_ROOT / value

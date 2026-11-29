@@ -1,80 +1,144 @@
-"""API tests. They run in CI on every push, before any Docker image is built."""
+"""API tests for prediction, explanation, analytics, model and health endpoints."""
+
+import pytest
 
 
-# The liveness probe must always answer.
 def test_live(client):
-    response = client.get("/api/health/live")
-    assert response.status_code == 200
+    assert client.get("/api/health/live").status_code == 200
 
 
-# The readiness probe must report ready once the model is loaded.
-def test_ready(client):
-    response = client.get("/api/health/ready")
-    assert response.status_code == 200
-    assert response.json()["status"] == "ready"
+def test_ready_reports_model_version(client):
+    body = client.get("/api/health/ready").json()
+    assert body["status"] == "ready" and body["model_version"]
 
 
-# A valid customer gets a probability between 0 and 1 and a valid risk label.
-def test_predict_valid_customer(client, sample_customer):
+def test_predict_returns_full_result(client, sample_customer):
     response = client.post("/api/predict", json=sample_customer)
     assert response.status_code == 200
     body = response.json()
     assert 0 <= body["churn_probability"] <= 1
     assert body["risk_level"] in {"Low", "Medium", "High"}
-    assert body["model_version"]
+    assert body["segment"]
+    assert body["revenue_at_risk"] >= 0
+    assert body["explanation"]["top_factors"]
+    assert "not proven causes" in body["explanation"]["note"]
+    assert body["recommendations"]
+    assert body["customer_id"] == "TEST-1"
 
 
-# A clearly risky customer should score higher than a clearly safe one.
-# This is a basic sanity check that the model learned sensible patterns.
+def test_prediction_is_consistent(client, sample_customer):
+    first = client.post("/api/predict", json=sample_customer).json()
+    second = client.post("/api/predict", json=sample_customer).json()
+    assert first["churn_probability"] == second["churn_probability"]
+    assert first["explanation"]["top_factors"] == second["explanation"]["top_factors"]
+
+
 def test_risky_customer_scores_higher(client, sample_customer):
-    safe = {**sample_customer, "days_since_last_recharge": 2, "inactive_days_last_30": 0,
-            "call_drop_rate_pct": 0.5, "usage_change_pct": 20, "tenure_months": 80}
-    risky = {**sample_customer, "days_since_last_recharge": 85, "inactive_days_last_30": 28,
-             "call_drop_rate_pct": 9, "usage_change_pct": -60, "tenure_months": 2}
-    safe_score = client.post("/api/predict", json=safe).json()["churn_probability"]
-    risky_score = client.post("/api/predict", json=risky).json()["churn_probability"]
-    assert risky_score > safe_score
+    risky = {**sample_customer, "days_since_last_recharge": 70, "inactive_days_last_30": 22, "usage_change_pct": -60,
+             "recharge_amount_change_pct": -40, "call_drop_rate_pct": 8, "complaints_last_90d": 3,
+             "has_secondary_sim": 1, "days_since_last_usage": 15, "tenure_months": 3}
+    safe = client.post("/api/predict", json=sample_customer).json()
+    high = client.post("/api/predict", json=risky).json()
+    assert high["churn_probability"] > safe["churn_probability"]
+    assert high["risk_level"] == "High"
+    assert high["explanation"]["increasing"]
 
 
-# Unknown operator is rejected with 422 instead of giving a misleading prediction.
-def test_predict_unknown_operator(client, sample_customer):
-    response = client.post("/api/predict", json={**sample_customer, "operator": "FakeTel"})
-    assert response.status_code == 422
+def test_revenue_at_risk_follows_formula(client, sample_customer):
+    body = client.post("/api/predict", json=sample_customer).json()
+    expected = sample_customer["arpu"] * 12 * body["churn_probability"]
+    assert body["revenue_at_risk"] == pytest.approx(expected, rel=1e-3)
 
 
-# Out-of-range values are rejected by Pydantic validation.
-def test_predict_out_of_range_value(client, sample_customer):
-    response = client.post("/api/predict", json={**sample_customer, "call_drop_rate_pct": 150})
-    assert response.status_code == 422
+def test_missing_network_readings_are_allowed(client, sample_customer):
+    customer = {**sample_customer, "signal_strength_dbm": None, "internet_speed_mbps": None, "complaints_last_90d": None}
+    assert client.post("/api/predict", json=customer).status_code == 200
 
 
-# Missing fields are rejected.
-def test_predict_missing_field(client, sample_customer):
+@pytest.mark.parametrize("change", [
+    {"operator": "FakeTel"},
+    {"plan_type": "unlimited"},
+    {"call_drop_rate_pct": 150},
+    {"inactive_days_last_30": 31},
+    {"has_secondary_sim": 2},
+    {"arpu": "lots"},
+])
+def test_invalid_input_is_rejected(client, sample_customer, change):
+    assert client.post("/api/predict", json={**sample_customer, **change}).status_code == 422
+
+
+def test_missing_field_is_rejected(client, sample_customer):
     sample_customer.pop("circle")
-    response = client.post("/api/predict", json=sample_customer)
-    assert response.status_code == 422
+    assert client.post("/api/predict", json=sample_customer).status_code == 422
 
 
-# model-info reports the version and marks the dataset as simulated.
-def test_model_info(client):
-    response = client.get("/api/model-info")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["model_version"]
-    assert body["dataset"]["simulated"] is True
+def test_explain_existing_customer(client):
+    customer_id = client.get("/api/customers?risk=High&limit=1").json()["customers"][0]["customer_id"]
+    body = client.get(f"/api/explain/{customer_id}").json()
+    assert body["customer"]["customer_id"] == customer_id
+    assert body["risk_level"] == "High"
+    assert "actual_outcome" in body and body["recommendations"]
 
 
-# options returns the dropdown values for the frontend.
+def test_explain_unknown_customer_is_404(client):
+    assert client.get("/api/explain/DOES-NOT-EXIST").status_code == 404
+
+
+def test_customer_list_filters_by_risk(client):
+    body = client.get("/api/customers?risk=High&limit=10").json()
+    assert body["total"] > 0
+    assert all(c["risk_level"] == "High" for c in body["customers"])
+    values = [c["revenue_at_risk"] for c in body["customers"]]
+    assert values == sorted(values, reverse=True)
+
+
 def test_options(client):
     body = client.get("/api/options").json()
-    assert "Jio" in body["operators"]
-    assert len(body["circles"]) == 22
+    assert "Jio" in body["operators"] and len(body["circles"]) == 22 and "budget" in body["plan_types"]
 
 
-# /metrics exposes our custom Prometheus metrics.
+@pytest.mark.parametrize("path,key", [
+    ("/api/analytics/overview", "total_customers"),
+    ("/api/analytics/circles", "states"),
+    ("/api/analytics/segments", "profiles"),
+    ("/api/analytics/revenue-risk", "top_customers"),
+    ("/api/analytics/behaviour", "network"),
+    ("/api/analytics/tariff-impact", "drift"),
+])
+def test_analytics_endpoints(client, path, key):
+    response = client.get(path)
+    assert response.status_code == 200 and key in response.json()
+
+
+def test_analytics_numbers_are_consistent(client):
+    overview = client.get("/api/analytics/overview").json()
+    assert sum(overview["risk_distribution"].values()) == overview["total_customers"]
+    operators = client.get("/api/analytics/operators").json()
+    assert sum(o["customers"] for o in operators) == overview["total_customers"]
+
+
+def test_model_info(client):
+    body = client.get("/api/model-info").json()
+    assert body["model_version"]
+    assert body["dataset"]["simulated"] is True
+    assert body["quality_gate"]["passed"] is True
+    assert body["thresholds"]["medium"] < body["thresholds"]["high"]
+
+
+def test_model_metrics_compare_three_algorithms(client):
+    body = client.get("/api/model-metrics").json()
+    assert {c["model"] for c in body["comparison"]} == {"logistic_regression", "random_forest", "xgboost"}
+    assert body["feature_importance"] and body["test_curves"]["roc"]
+
+
+def test_model_history(client):
+    events = client.get("/api/model-history").json()["events"]
+    assert any(e["event"] == "promotion_decision" for e in events)
+
+
 def test_metrics_endpoint(client, sample_customer):
     client.post("/api/predict", json=sample_customer)
     text = client.get("/metrics").text
-    assert "churn_predictions_total" in text
-    assert "http_requests_total" in text
-    assert "churn_model_info" in text
+    for name in ("churn_predictions_total", "http_requests_total", "churn_model_info", "churn_model_training_metric"):
+        assert name in text
+    assert 'route="/api/predict"' in text

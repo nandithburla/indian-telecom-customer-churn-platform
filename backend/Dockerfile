@@ -31,13 +31,17 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip check \
  && pip uninstall -y pip
 
-# Copies the application code and the approved model into the image.
+# Copies the application code, the shared "ml" package (feature engineering, SHAP,
+# recommendations, drift) and the PROMOTED production model with all its artifacts.
 COPY backend/app ./app
-COPY models/churn_model.joblib models/model_metadata.json ./models/
+COPY ml ./ml
+COPY models/churn_model.joblib models/model_metadata.json models/segmenter.joblib \
+     models/reference_profile.json models/analytics.json models/customer_base.csv.gz \
+     models/background.csv models/evaluation_history.json ./models/
 
-# Tells the app where the model is inside the container.
-ENV MODEL_PATH=/app/models/churn_model.joblib \
-    MODEL_METADATA_PATH=/app/models/model_metadata.json
+# Tells Python where to find the "ml" package and the app where the model folder is.
+ENV PYTHONPATH=/app \
+    MODEL_DIR=/app/models
 
 # Runs as a normal user instead of root, so a break-in has fewer permissions.
 RUN useradd --create-home --uid 10001 appuser

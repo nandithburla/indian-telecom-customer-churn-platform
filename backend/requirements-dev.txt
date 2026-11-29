@@ -1,4 +1,6 @@
 # Extra packages for testing only. Not installed in the production image.
 -r requirements.txt
+-r ../ml/requirements.txt
 pytest==9.2.0
-httpx==0.29.0
+# HTTP client used by FastAPI's TestClient (successor of httpx, recommended by Starlette).
+httpx2==2.16.2

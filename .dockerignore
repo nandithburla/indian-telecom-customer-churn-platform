@@ -8,3 +8,8 @@ frontend/dist
 data
 .env
 docs
+reports
+# Tests and training-only candidates are not needed inside the backend image.
+ml/tests
+backend/tests
+models/registry

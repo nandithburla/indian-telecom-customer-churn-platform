@@ -11,11 +11,12 @@ def live():
     return {"status": "alive"}
 
 
-# Readiness: "can this pod serve predictions?" It is only ready once the model
-# has loaded. Until then, Kubernetes does not send it any traffic.
+# Readiness: "can this pod serve predictions?" It is only ready once the model and
+# all its artifacts have loaded. Until then, Kubernetes sends it no traffic.
 @router.get("/ready")
 def ready(request: Request, response: Response):
-    if getattr(request.app.state, "predictor", None) is None:
+    service = getattr(request.app.state, "service", None)
+    if service is None:
         response.status_code = 503
         return {"status": "not ready", "reason": "model not loaded"}
-    return {"status": "ready"}
+    return {"status": "ready", "model_version": service.version}
