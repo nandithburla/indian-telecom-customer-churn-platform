@@ -13,10 +13,19 @@ models/*.json
 frontend/node_modules/
 frontend/dist/
 
-# Local secrets and environment files (only .env.example is committed)
+# Local secrets and environment files.
+# Any .env variant (.env, .env.local, .env.production, ...) is ignored.
+# Only the example file with placeholder values is committed.
 .env
+.env.*
+!.env.example
 *.pem
+*.key
 kubeconfig*
+
+# Logs and downloaded Helm chart archives
+*.log
+*.tgz
 
 # Editor and OS files
 .vscode/

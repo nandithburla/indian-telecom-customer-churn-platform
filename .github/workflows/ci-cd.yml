@@ -3,6 +3,10 @@
 #
 # The deploy job only runs when the repository variable AWS_DEPLOY_ENABLED is "true".
 # Until AWS is set up, the pipeline still tests, trains, builds and scans every push.
+#
+# Every action is pinned to a full commit SHA (the version is in the comment).
+# A tag can be moved to different code. A commit SHA cannot, so a hijacked
+# action release cannot silently change what this pipeline runs.
 name: CI/CD
 
 # Runs on every push and pull request to main, and can be started by hand.
@@ -12,6 +16,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+# One run per branch at a time. A newer pull-request run cancels the older one.
+# Runs on main are queued, never cancelled, so a deploy is never cut off halfway.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Default permission: read the code only. Jobs ask for more only when needed.
 permissions:
@@ -29,10 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -47,7 +57,7 @@ jobs:
         run: python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
 
       # Fails the whole pipeline if ROC-AUC or recall is below the minimum.
-      # The model version is the short Git commit, so every deployment is traceable.
+      # The model version is the Git commit, so every deployment is traceable.
       - name: Train model and check quality gate
         run: python -m ml.training.train
         env:
@@ -59,7 +69,7 @@ jobs:
 
       # Passes the approved model to the Docker job.
       - name: Upload model artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: model
           path: models/
@@ -74,10 +84,10 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -93,10 +103,12 @@ jobs:
     needs: [backend-and-model, frontend]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # download-artifact v8 checks the file's hash by default, so a damaged
+      # or altered model file stops the pipeline here.
       - name: Download approved model
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: model
           path: models/
@@ -107,20 +119,45 @@ jobs:
       - name: Build frontend image
         run: docker build -t churn-frontend:${{ github.sha }} ./frontend
 
-      # Fails the pipeline if an image has a CRITICAL vulnerability that has a fix.
-      # Pinned to a v-prefixed release tag (see the 2026 trivy-action security advisory).
-      - name: Scan backend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+      # Two kinds of Trivy step per image:
+      # 1. REPORT: lists HIGH and CRITICAL findings (including ones without a fix yet)
+      #    in the log. It never fails the build. It is only for visibility.
+      # 2. GATE: fails the pipeline if any CRITICAL finding has a fix available.
+      #    This is the security gate, unchanged from before.
+      # Every input is set explicitly in each step, so one step's settings can
+      # never leak into the next.
+      - name: "Trivy report (HIGH + CRITICAL) - backend"
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: churn-backend:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "0"
+
+      - name: "Trivy gate (CRITICAL with fix) - backend"
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: churn-backend:${{ github.sha }}
+          format: table
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
-      - name: Scan frontend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: "Trivy report (HIGH + CRITICAL) - frontend"
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: churn-frontend:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "0"
+
+      - name: "Trivy gate (CRITICAL with fix) - frontend"
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: churn-frontend:${{ github.sha }}
+          format: table
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -130,7 +167,7 @@ jobs:
         run: docker save churn-backend:${{ github.sha }} churn-frontend:${{ github.sha }} -o images.tar
 
       - name: Upload images
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
           path: images.tar
@@ -143,6 +180,10 @@ jobs:
     needs: build-and-scan
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
+    # Only one deployment to the cluster at a time, across all branches and runs.
+    concurrency:
+      group: deploy-eks
+      cancel-in-progress: false
     # Needed for OIDC: GitHub gives AWS a short-lived token, so no AWS keys are stored.
     permissions:
       contents: read
@@ -151,10 +192,10 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION }}
       EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download scanned images
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
 
@@ -163,14 +204,14 @@ jobs:
 
       # Logs in to AWS by assuming an IAM role (OIDC). The role ARN is a GitHub secret.
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Log in to Amazon ECR
         id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
 
       # Tags each image with its ECR address and the commit SHA, then pushes it.
       - name: Push images to ECR
@@ -184,14 +225,29 @@ jobs:
       - name: Connect kubectl to EKS
         run: aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
 
-      # Applies our manifests, then points both Deployments at the new ECR images.
-      - name: Deploy to EKS
+      # Adds an "images:" section to k8s/kustomization.yaml on this runner only.
+      # Kustomize then writes the ECR image into the manifests BEFORE they are
+      # applied, so the cluster never sees the local image names.
+      - name: Set ECR images in the manifests
         run: |
           REGISTRY=${{ steps.ecr.outputs.registry }}
-          kubectl apply -f k8s/namespace.yaml
-          kubectl apply -f k8s/
-          kubectl -n churn-platform set image deployment/backend backend=$REGISTRY/churn-backend:${{ github.sha }}
-          kubectl -n churn-platform set image deployment/frontend frontend=$REGISTRY/churn-frontend:${{ github.sha }}
+          cat >> k8s/kustomization.yaml <<EOF
+
+          images:
+            - name: churn-backend
+              newName: ${REGISTRY}/churn-backend
+              newTag: ${{ github.sha }}
+            - name: churn-frontend
+              newName: ${REGISTRY}/churn-frontend
+              newTag: ${{ github.sha }}
+          EOF
+          # Shows the final image names in the log, as a check.
+          kubectl kustomize k8s/ | grep "image:"
+
+      # Applies everything in one go, then waits until the new pods are healthy.
+      - name: Deploy to EKS
+        run: |
+          kubectl apply -k k8s/
           kubectl -n churn-platform rollout status deployment/backend --timeout=180s
           kubectl -n churn-platform rollout status deployment/frontend --timeout=180s
 

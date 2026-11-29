@@ -13,8 +13,11 @@
 
 ## Install (local Docker Desktop cluster)
 
+For EKS, follow [eks-setup.md](eks-setup.md) step 6 instead.
+
 Always pass `--context docker-desktop` / `--kube-context docker-desktop`,
-so nothing is applied to a cloud cluster by mistake.
+so nothing is applied to a cloud cluster by mistake. Chart versions are pinned,
+so every install gets the same, tested version.
 
 ```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
@@ -23,13 +26,13 @@ helm repo update
 
 # metrics-server (LOCAL values file, skips kubelet TLS checks; not for EKS)
 helm --kube-context docker-desktop upgrade --install metrics-server metrics-server/metrics-server \
-  -n kube-system -f helm/metrics-server-values.yaml
+  --version 3.14.0 -n kube-system -f helm/metrics-server-values.yaml
 
 # Prometheus + Grafana + Alertmanager
 # The second values file is LOCAL ONLY: it fixes node-exporter on Docker Desktop.
 # On EKS, use only helm/monitoring-values.yaml.
 helm --kube-context docker-desktop upgrade --install monitoring prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace \
+  --version 94.2.2 -n monitoring --create-namespace \
   -f helm/monitoring-values.yaml -f helm/monitoring-values-local.yaml --wait --timeout 12m
 
 # Our ServiceMonitor, alert rules and dashboard
@@ -90,3 +93,5 @@ Notification channels (email or Slack) for Alertmanager are configured in Stage 
 | node-exporter `CrashLoopBackOff`: "path / is mounted on / but it is not a shared or slave mount" | Docker Desktop's root filesystem is not a shared mount | `helm/monitoring-values-local.yaml` turns off `hostRootFsMount` (local only) |
 | Helm release stuck in `pending-install` | The install was interrupted | `helm uninstall monitoring -n monitoring`, then install again |
 | Chart download "connection forcibly closed" | Network dropped the GitHub download | Retry. `helm pull` first and install from the `.tgz` file |
+| `TargetDown` / `etcdMembersDown` / `KubeSchedulerInstanceUnreachable` alerts firing | Prometheus tried to scrape control-plane parts it cannot reach (on Docker Desktop and EKS) | `monitoring-values.yaml` turns off `kubeEtcd`, `kubeScheduler`, `kubeControllerManager` and `kubeProxy` |
+| `Watchdog` alert always firing | This is intentional. It proves the alerting pipeline works | Nothing to fix |

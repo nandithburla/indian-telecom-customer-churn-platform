@@ -103,7 +103,8 @@ React (Vite) app with a prediction form and a result card. All API calls are in
 | Resource | Why |
 |---|---|
 | Namespace | Keeps all project resources together |
-| Deployment (backend, frontend) | Runs 2 replicas, rolling updates with zero downtime, self-healing |
+| Deployment (backend, frontend) | Rolling updates with zero downtime, self-healing. The frontend has 2 replicas. The backend's pod count is managed by the HPA |
+| kustomization.yaml | Applies all manifests with `kubectl apply -k k8s/`. On EKS it swaps in the ECR images before applying |
 | Service `backend` (ClusterIP) | Stable internal name `backend:8000`, reachable only inside the cluster |
 | Service `frontend` (LoadBalancer) | Public entry point (an AWS load balancer on EKS) |
 | ConfigMap | Risk thresholds outside the image |
@@ -128,7 +129,10 @@ Trivy scan → push to ECR → deploy to EKS → verify model version.
 | Question | Answer |
 |---|---|
 | How are AWS credentials handled? | With OIDC. GitHub gets a short-lived token by assuming an IAM role. No AWS keys are stored anywhere. |
-| What does Trivy do? | It scans images for known vulnerabilities (CVEs). A CRITICAL issue that has a fix fails the pipeline. |
+| What does Trivy do? | It scans images for known vulnerabilities (CVEs). A report step lists all HIGH and CRITICAL findings, for visibility only. A separate gate step fails the pipeline if a CRITICAL issue has a fix available. |
+| Why pin actions to commit SHAs? | A tag like `v1` can be moved to point at different code. That happened to trivy-action in 2026. A full commit SHA can't change, so the pipeline always runs exactly the code we reviewed. |
+| Why no `replicas` in the backend Deployment? | The HPA controls the pod count. If the Deployment also set replicas, every `kubectl apply` would reset the count and undo the autoscaling. |
+| How does the EKS deploy use the ECR image? | The pipeline adds an `images:` section to `k8s/kustomization.yaml` on the runner. Kustomize writes the ECR image into the manifests before anything is applied, so the cluster never sees a wrong image. |
 | Why tag images with the commit SHA? | Every running image can be traced back to the exact code and model that built it. |
 | How do you know the deployment worked? | `kubectl rollout status` waits for healthy pods. The pipeline then calls `/api/model-info` inside the pod and checks it reports the new version. |
 

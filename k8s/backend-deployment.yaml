@@ -7,8 +7,9 @@ metadata:
   labels:
     app: backend
 spec:
-  # Two copies, so the API stays up if one pod fails. HPA can add more.
-  replicas: 2
+  # No "replicas" field here on purpose: the HPA (backend-hpa.yaml) owns the pod
+  # count (2 to 6). If we set replicas here, every "kubectl apply" would reset the
+  # pod count to that number and undo the HPA's scaling.
 
   # Rolling update: start a new pod before removing an old one, so there is no downtime.
   strategy:
@@ -36,7 +37,8 @@ spec:
 
       containers:
         - name: backend
-          # Local image name. The CD pipeline replaces this with the ECR image.
+          # Local image name. On EKS, kustomize replaces it with the ECR image
+          # before anything is applied (see the deploy job in ci-cd.yml).
           image: churn-backend:local
           imagePullPolicy: IfNotPresent
           ports:

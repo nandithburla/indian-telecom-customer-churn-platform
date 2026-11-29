@@ -27,7 +27,8 @@ spec:
         runAsUser: 101   # the "nginx" user in the unprivileged Nginx image
       containers:
         - name: frontend
-          # Local image name. The CD pipeline replaces this with the ECR image.
+          # Local image name. On EKS, kustomize replaces it with the ECR image
+          # before anything is applied (see the deploy job in ci-cd.yml).
           image: churn-frontend:local
           imagePullPolicy: IfNotPresent
           ports:

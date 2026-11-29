@@ -17,7 +17,7 @@ that deploys, automates, scales and monitors the ML solution.
 
 ```
                          ┌──────────────────────────────────────────────┐
-                         │            Kubernetes (kind → EKS)           │
+                         │  Kubernetes (Docker Desktop locally → EKS)   │
                          │                                              │
  User (browser) ───────► │  Frontend pod (React + Nginx)                │
                          │        │  /api/* requests                    │
@@ -71,7 +71,8 @@ indian-telecom-churn-prediction-platform/
 │   │   └── main.py           Creates the FastAPI app and connects everything
 │   ├── tests/                pytest tests for the API
 │   ├── Dockerfile            Builds the backend container image
-│   └── requirements.txt      Backend Python packages
+│   ├── requirements.txt      Backend Python packages (runtime)
+│   └── requirements-dev.txt  Runtime packages + test tools (pytest, httpx)
 ├── frontend/                 React (Vite) dashboard
 │   ├── src/
 │   │   ├── api/              Functions that call the backend
@@ -82,19 +83,29 @@ indian-telecom-churn-prediction-platform/
 ├── ml/                       Machine Learning code
 │   ├── data_generation/      Simulated Indian telecom dataset generator
 │   ├── training/             Model training, evaluation and quality gate
-│   ├── features.py           Single list of features shared by training and API
+│   ├── features.py           Feature list used for training. It is saved into the
+│   │                         model metadata, and the API reads it from there.
 │   └── requirements.txt      ML Python packages
 ├── data/                     Generated datasets (CSV files are not committed)
 ├── models/                   Trained model + metadata (built, not committed)
 ├── k8s/                      Kubernetes manifests for our application
-├── helm/                     Helm values for installing Prometheus + Grafana
+│   ├── kustomization.yaml    Lists the manifests for "kubectl apply -k k8s/"
+│   └── demo/                 Load-test Job for the HPA demo (never applied automatically)
+├── helm/
+│   ├── monitoring-values.yaml        Prometheus + Grafana settings (local AND EKS)
+│   ├── monitoring-values-local.yaml  Docker Desktop-only fix for node-exporter
+│   └── metrics-server-values.yaml    Docker Desktop-only metrics-server setting
 ├── monitoring/
+│   ├── kustomization.yaml    Applies the ServiceMonitor, alert rules and dashboard together
+│   ├── servicemonitor.yaml   Tells Prometheus to scrape our backend
 │   ├── prometheus/           Alert rules
 │   └── grafana/dashboards/   Grafana dashboard JSON files
-├── docs/                     Architecture, dataset notes, viva notes
+├── docs/                     Architecture, monitoring, EKS setup, viva notes
 ├── docker-compose.yml        Runs frontend + backend locally with one command
-├── .env.example              Example environment variables (placeholders only)
+├── .env.example              Example local settings (works as-is when copied to .env)
 ├── .gitignore                Files Git should not track
+├── .gitattributes            Stores text files with Linux (LF) line endings
+├── .dockerignore             Files kept out of the Docker build
 └── README.md                 Project overview and how to run it
 ```
 
@@ -124,7 +135,8 @@ indian-telecom-churn-prediction-platform/
 | Containers | Docker | Package frontend and backend |
 | Security | Trivy | Scan images for known vulnerabilities |
 | Registry | Amazon ECR | Store Docker images |
-| Orchestration | Kubernetes (kind locally, EKS in cloud) | Run, scale and heal containers |
+| Orchestration | Kubernetes (Docker Desktop locally, EKS in cloud) | Run, scale and heal containers |
+| Manifest management | Kustomize (built into kubectl) | Apply all manifests together. Swap in ECR images on EKS |
 | Packaging | Helm | Install Prometheus and Grafana |
 | Monitoring | Prometheus, PromQL | Collect and query metrics |
 | Dashboards | Grafana | Visualise metrics |
@@ -137,8 +149,9 @@ indian-telecom-churn-prediction-platform/
 
 1. Basic simulated dataset → basic model → API → React page.
 2. Run everything locally (Python + `npm run dev`, then `docker compose`).
-3. Deploy to a local Kubernetes cluster (kind).
-4. CI on every push: tests, model quality gate, Docker build, Trivy scan.
+3. Deploy to the local Kubernetes cluster built into Docker Desktop (`kubectl apply -k k8s/`).
+   We chose it over kind because it was already installed and can use locally built images directly.
+4. CI on every push: tests, model quality gate, Docker build, Trivy report + Trivy gate.
 5. CD: push images to ECR and deploy to EKS (only for the final cloud demo, to save cost).
 6. Install Prometheus + Grafana with Helm and add the first dashboard.
 
@@ -154,6 +167,9 @@ Login (Admin and Analyst roles), all dashboards, alerts, the HPA demo and the fu
 
 ## 6. Cost and safety notes
 
-- Develop on **kind** locally. Create EKS only for the final demo and delete it the same day.
+- Develop on **Docker Desktop Kubernetes** locally. Create EKS only for the final demo and
+  delete it the same day (see [eks-setup.md](eks-setup.md)).
 - Set an **AWS Budget alert** before creating any AWS resource.
-- AWS credentials live only in **GitHub Secrets**, never in the repository.
+- GitHub logs in to AWS through **OIDC** (short-lived tokens). No AWS keys are stored
+  anywhere. Only the IAM role ARN is kept as a GitHub Secret.
+- Every GitHub Action is pinned to a full commit SHA, so a hijacked release tag cannot change the pipeline.

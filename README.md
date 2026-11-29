@@ -23,7 +23,7 @@ automated with GitHub Actions, and monitored with Prometheus and Grafana.
 | HPA autoscaling | ✅ Scaled 2 → 6 pods in a local load test |
 | Prometheus + Grafana via Helm, first dashboard, alert rules | ✅ Verified locally |
 | GitHub Actions CI/CD (test → gate → build → Trivy → ECR → EKS) | ✅ Written, not yet run on GitHub |
-| AWS ECR + EKS deployment | ⏳ Needs AWS setup |
+| AWS ECR + EKS deployment | ⏳ Needs AWS setup ([docs/eks-setup.md](docs/eks-setup.md)) |
 
 **Stage 2** (main ML work): realistic data, tariff-hike dataset, EDA, model comparison,
 SHAP, revenue at risk, recommendations, circle-wise analysis, CSV bulk prediction, drift
@@ -39,6 +39,20 @@ React (Nginx) ──/api──► FastAPI + ML model ──/metrics──► Pro
 GitHub push ──► GitHub Actions ──► tests ─► model quality gate ─► Docker build ─► Trivy ─► ECR ─► EKS
 ```
 
+## Prerequisites
+
+| Tool | Version used | Needed for |
+|---|---|---|
+| Python | 3.14 | ML training and backend (the pinned scikit-learn needs a recent Python) |
+| Node.js / npm | 24 / 11 | Frontend |
+| Docker Desktop | with **Kubernetes enabled** | Containers and the local cluster |
+| kubectl | 1.36 | Kubernetes commands (includes kustomize, `-k`) |
+| Helm | 4.x | Installing Prometheus, Grafana and metrics-server |
+| AWS CLI + eksctl | latest | Only for the cloud demo ([docs/eks-setup.md](docs/eks-setup.md)) |
+
+> Windows note: if `docker` prints nothing in PowerShell, check for a stray file named
+> `docker` without an extension in `C:\Windows\System32` that hides the real command.
+
 ## Run locally
 
 ### 1. Python environment, data and model
@@ -51,6 +65,9 @@ pip install -r ml/requirements.txt -r backend/requirements-dev.txt
 python -m ml.data_generation.generate_dataset --rows 5000 --seed 42
 python -m ml.training.train
 ```
+
+Train the model before running the backend, its tests or Docker. They all need `models/`.
+Optional settings: copy `.env.example` to `.env`. It works unchanged.
 
 ### 2. Backend and tests
 
@@ -76,12 +93,15 @@ docker compose up --build                     # http://localhost:8088
 
 ### 5. Local Kubernetes (Docker Desktop)
 
+Build the images first (`docker compose build`). Docker Desktop's cluster can use them directly.
+
 ```bash
-kubectl --context docker-desktop apply -f k8s/namespace.yaml
-kubectl --context docker-desktop apply -f k8s/
+kubectl --context docker-desktop apply -k k8s/
 kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 8089:80
 # open http://localhost:8089
 ```
+
+`-k` applies everything listed in `k8s/kustomization.yaml`, with the namespace first.
 
 HPA demo (sends load for 3 minutes, then watch pods being added):
 
@@ -99,10 +119,10 @@ Monitoring setup: see [docs/monitoring.md](docs/monitoring.md).
 backend/             FastAPI app (routes, schemas, services, monitoring) + tests
 frontend/            React app + Nginx config
 ml/                  Dataset generator, training, shared feature list
-k8s/                 Kubernetes manifests for the app
+k8s/                 Kubernetes manifests for the app (+ demo/ load test)
 helm/                Helm values for Prometheus/Grafana and metrics-server
 monitoring/          ServiceMonitor, alert rules, Grafana dashboards
-docs/                Architecture, monitoring and viva notes
+docs/                Architecture, monitoring, EKS setup and viva notes
 ```
 
 ## Tech stack

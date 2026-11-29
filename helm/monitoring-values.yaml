@@ -5,7 +5,23 @@
 # Install:
 #   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 #   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
-#     -n monitoring --create-namespace -f helm/monitoring-values.yaml
+#     --version 94.2.2 -n monitoring --create-namespace -f helm/monitoring-values.yaml
+#
+# This file is used on BOTH EKS and the local cluster.
+# (Local only: also add -f helm/monitoring-values-local.yaml.)
+
+# On EKS, AWS runs the control plane (etcd, scheduler, controller manager) and
+# Prometheus cannot reach it. kube-proxy only serves metrics on 127.0.0.1 by default.
+# Scraping them would only produce false "TargetDown" alerts, so we switch them off.
+# The same is true on Docker Desktop.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
 
 prometheus:
   prometheusSpec:
