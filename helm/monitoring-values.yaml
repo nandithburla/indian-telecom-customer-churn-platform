@@ -1,0 +1,48 @@
+# Settings for the kube-prometheus-stack Helm chart.
+# This one chart installs Prometheus, Grafana, Alertmanager,
+# node-exporter and kube-state-metrics together.
+#
+# Install:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     -n monitoring --create-namespace -f helm/monitoring-values.yaml
+
+prometheus:
+  prometheusSpec:
+    # By default Prometheus only watches resources created by this Helm release.
+    # Setting these to false lets it also pick up OUR ServiceMonitor and alert rules.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+    # Collect metrics every 15 seconds and keep them for 7 days.
+    scrapeInterval: 15s
+    retention: 7d
+
+    # Small limits so it runs on a laptop and on small EKS nodes.
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+
+grafana:
+  # No password is written here. The chart creates a random admin password
+  # and stores it in a Kubernetes Secret (see docs/monitoring.md to read it).
+  adminUser: admin
+
+  # The sidecar loads every ConfigMap labelled grafana_dashboard="1" as a dashboard,
+  # so our dashboards are saved as code in monitoring/grafana/dashboards/.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi

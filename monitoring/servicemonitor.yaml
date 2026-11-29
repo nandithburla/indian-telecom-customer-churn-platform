@@ -1,0 +1,15 @@
+# Tells Prometheus to collect metrics from our backend.
+# Prometheus finds the "backend" Service and calls /metrics on every pod behind it.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend
+  namespace: churn-platform
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  endpoints:
+    - port: http          # the named port in k8s/backend-service.yaml
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,21 @@
+# Applies all monitoring resources with one command:
+#   kubectl apply -k monitoring/
+# (Install the Prometheus Helm chart first, so the ServiceMonitor type exists.)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - servicemonitor.yaml
+  - prometheus/alert-rules.yaml
+
+# Turns each dashboard JSON file into a ConfigMap with the label
+# Grafana's sidecar looks for, so the dashboards load automatically.
+configMapGenerator:
+  - name: grafana-dashboard-application
+    namespace: monitoring
+    files:
+      - grafana/dashboards/application-dashboard.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
