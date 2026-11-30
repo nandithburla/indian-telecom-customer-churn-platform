@@ -80,7 +80,7 @@ causes no horizontal overflow on all 6 pages. The bulk upload error state lists 
 | Backend with read-only filesystem and no capabilities | ✅ ready, explanations work |
 | Helm chart lint | ✅ 0 failures |
 | Helm install on Docker Desktop | ✅ deployed; all pods ready |
-| HPA under load (load-test job, 3 min) | ✅ backend scaled 2 → 4 → 6 pods; 19,102 requests, 0 failed |
+| HPA under load (load-test job, 3 min), phase 1 settings | ✅ backend scaled 2 → 3 pods and stopped at the maximum (3); 12,018 requests, 0 failed. (With the earlier 2–6 setting it reached 6 pods, 19,102 requests, 0 failed.) |
 | Prometheus scraping | ✅ all backend pods UP; no target down |
 | Alert rules loaded | ✅ 8 rules in 3 groups; drift, high-risk-spike and max-replicas alerts went pending under the matching test conditions |
 | Grafana dashboards | ✅ all 3 loaded by the sidecar; every panel query returns data ("live model quality" only after outcomes are uploaded) |

@@ -1,0 +1,159 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EksOnlyTelecomChurnCluster",
+      "Effect": "Allow",
+      "Action": "eks:*",
+      "Resource": [
+        "arn:aws:eks:eu-north-1:<ACCOUNT_ID>:cluster/telecom-churn-eks",
+        "arn:aws:eks:eu-north-1:<ACCOUNT_ID>:nodegroup/telecom-churn-eks/*/*",
+        "arn:aws:eks:eu-north-1:<ACCOUNT_ID>:addon/telecom-churn-eks/*/*",
+        "arn:aws:eks:eu-north-1:<ACCOUNT_ID>:access-entry/telecom-churn-eks/*/*/*/*",
+        "arn:aws:eks:eu-north-1:<ACCOUNT_ID>:podidentityassociation/telecom-churn-eks/*"
+      ]
+    },
+    {
+      "Sid": "EksReadAndCreate",
+      "Effect": "Allow",
+      "Action": [
+        "eks:CreateCluster", "eks:ListClusters", "eks:DescribeAddonVersions",
+        "eks:ListAccessPolicies", "eks:DescribeClusterVersions"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CloudFormationOnlyTelecomChurnStacks",
+      "Effect": "Allow",
+      "Action": "cloudformation:*",
+      "Resource": "arn:aws:cloudformation:eu-north-1:<ACCOUNT_ID>:stack/eksctl-telecom-churn-eks-*/*"
+    },
+    {
+      "Sid": "CloudFormationRead",
+      "Effect": "Allow",
+      "Action": ["cloudformation:ListStacks", "cloudformation:DescribeStacks", "cloudformation:GetTemplateSummary"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NetworkingAndNodesInStockholmOnly",
+      "Effect": "Allow",
+      "Action": ["ec2:*", "autoscaling:*", "elasticloadbalancing:*"],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "eu-north-1"}}
+    },
+    {
+      "Sid": "IamOnlyTelecomChurnRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:TagRole", "iam:UntagRole", "iam:PassRole",
+        "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy",
+        "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies", "iam:UpdateAssumeRolePolicy",
+        "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile", "iam:GetInstanceProfile",
+        "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile", "iam:ListInstanceProfilesForRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::<ACCOUNT_ID>:role/eksctl-telecom-churn-eks-*",
+        "arn:aws:iam::<ACCOUNT_ID>:role/github-telecom-churn-deploy",
+        "arn:aws:iam::<ACCOUNT_ID>:role/github-telecom-churn-quota-check",
+        "arn:aws:iam::<ACCOUNT_ID>:instance-profile/eksctl-telecom-churn-eks-*"
+      ]
+    },
+    {
+      "Sid": "GitHubOidcProviderReadOnly",
+      "Effect": "Allow",
+      "Action": "iam:GetOpenIDConnectProvider",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
+    },
+    {
+      "Sid": "IamReadAndServiceLinkedRoles",
+      "Effect": "Allow",
+      "Action": ["iam:ListOpenIDConnectProviders", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListRoles", "iam:CreateServiceLinkedRole"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrOnlyChurnRepositories",
+      "Effect": "Allow",
+      "Action": "ecr:*",
+      "Resource": [
+        "arn:aws:ecr:eu-north-1:<ACCOUNT_ID>:repository/churn-backend",
+        "arn:aws:ecr:eu-north-1:<ACCOUNT_ID>:repository/churn-frontend"
+      ]
+    },
+    {
+      "Sid": "EcrLoginAndList",
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken", "ecr:DescribeRepositories", "ecr:CreateRepository"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadOnlyChecks",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity", "ssm:GetParameter", "ssm:GetParameters", "kms:DescribeKey",
+        "servicequotas:GetServiceQuota", "servicequotas:ListServiceQuotas", "pricing:GetProducts",
+        "budgets:ViewBudget", "budgets:ModifyBudget", "logs:DescribeLogGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyMandiClusters",
+      "Effect": "Deny",
+      "Action": "eks:*",
+      "Resource": [
+        "arn:aws:eks:*:*:cluster/mandi-eks", "arn:aws:eks:*:*:nodegroup/mandi-eks/*/*", "arn:aws:eks:*:*:addon/mandi-eks/*/*",
+        "arn:aws:eks:*:*:cluster/mandi-agent-cluster", "arn:aws:eks:*:*:nodegroup/mandi-agent-cluster/*/*",
+        "arn:aws:eks:*:*:cluster/industrialpulse-eks-cluster", "arn:aws:eks:*:*:nodegroup/industrialpulse-eks-cluster/*/*"
+      ]
+    },
+    {
+      "Sid": "DenyAnyChangeInsideMandiVpc",
+      "Effect": "Deny",
+      "Action": "ec2:*",
+      "Resource": "*",
+      "Condition": {"ArnEquals": {"ec2:Vpc": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:vpc/<MANDI_VPC_ID>"}}
+    },
+    {
+      "Sid": "DenyMandiVpcNatAndInstances",
+      "Effect": "Deny",
+      "Action": "ec2:*",
+      "Resource": [
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:vpc/<MANDI_VPC_ID>",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:natgateway/<MANDI_NAT_GATEWAY_ID>",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/<MANDI_INSTANCE_ID_1>",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/<MANDI_INSTANCE_ID_2>",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/<MANDI_INSTANCE_ID_3>"
+      ]
+    },
+    {
+      "Sid": "DenyMandiLoadBalancerRegistriesRoles",
+      "Effect": "Deny",
+      "Action": ["elasticloadbalancing:*", "ecr:*", "iam:*"],
+      "Resource": [
+        "arn:aws:elasticloadbalancing:eu-north-1:<ACCOUNT_ID>:loadbalancer/net/mandi-demo-nlb/*",
+        "arn:aws:elasticloadbalancing:eu-north-1:<ACCOUNT_ID>:listener/net/mandi-demo-nlb/*",
+        "arn:aws:ecr:*:<ACCOUNT_ID>:repository/mandi-*",
+        "arn:aws:iam::<ACCOUNT_ID>:role/mandi-*"
+      ]
+    },
+    {
+      "Sid": "DenyMandiNodeAutoScaling",
+      "Effect": "Deny",
+      "Action": "autoscaling:*",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/eks:cluster-name": "mandi-eks"}}
+    },
+    {
+      "Sid": "DenyChangingSharedGitHubOidcProvider",
+      "Effect": "Deny",
+      "Action": ["iam:DeleteOpenIDConnectProvider", "iam:UpdateOpenIDConnectProviderThumbprint", "iam:AddClientIDToOpenIDConnectProvider",
+                 "iam:RemoveClientIDFromOpenIDConnectProvider", "iam:TagOpenIDConnectProvider", "iam:UntagOpenIDConnectProvider"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverManageOtherIamUsers",
+      "Effect": "Deny",
+      "Action": ["iam:*User*", "iam:*AccessKey*", "iam:*Group*", "iam:*LoginProfile*"],
+      "Resource": "*"
+    }
+  ]
+}

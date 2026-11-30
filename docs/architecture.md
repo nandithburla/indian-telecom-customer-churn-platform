@@ -12,7 +12,7 @@ automate, scale and monitor it.
 
 ```
                     ┌────────────────────────── Kubernetes (Docker Desktop → EKS), installed with Helm ──────────────────────────┐
- Browser ──HTTP──►  │  frontend pods: React + Nginx ──/api──► backend pods: FastAPI + ModelService      ◄── HPA (2–6 pods, CPU)   │
+ Browser ──HTTP──►  │  frontend pods: React + Nginx ──/api──► backend pods: FastAPI + ModelService      ◄── HPA (2–3 pods, CPU)   │
                     │                                           │  loads once at startup:                                         │
                     │                                           │   churn_model.joblib (features+preprocess+model)               │
                     │                                           │   SHAP explainer, segmenter, analytics, drift reference          │

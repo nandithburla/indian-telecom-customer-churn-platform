@@ -86,7 +86,7 @@ Short, simple answers to likely questions, grouped by topic.
 | Why Helm? | One reusable chart with different values per environment (local vs EKS). It has releases and `helm rollback`. |
 | What is in the chart? | Deployments, Services, HPA, ConfigMap, optional Secret and Ingress, a ServiceMonitor, and a ServiceAccount without an API token. |
 | Liveness vs readiness vs startup probe? | Startup: allows time to load the model. Readiness: send traffic only when ready. Liveness: restart if the process stops responding. |
-| How does the HPA work? | It reads CPU from metrics-server and adds pods above 70% of the requested CPU (2 to 6 pods). The load test scaled it from 2 to 4 to 6 pods with 0 failed requests. |
+| How does the HPA work? | It reads CPU from metrics-server and adds backend pods when average CPU is above 70% of the request: 2 to 3 pods on the single-node phase 1 (up to 4 in phase 2). The load test scaled it from 2 to 3 pods and stopped at the maximum, with 0 failed requests. |
 | Why no `replicas` in the backend Deployment? | The HPA owns the pod count. A fixed number would reset the scaling on every deploy. |
 | Security settings? | Non-root users, no capabilities, read-only filesystem for the backend, internal-only backend Service. |
 
@@ -113,7 +113,7 @@ Short, simple answers to likely questions, grouped by topic.
 
 | Question | Answer |
 |---|---|
-| What would run on AWS? | ECR (images), EKS (2 × t3.medium nodes) and one load balancer for the frontend. No NAT gateway. |
+| What would run on AWS? | ECR (images), EKS with one t3.large node in phase 1 (a second node only after a quota increase and explicit approval) and one load balancer for the frontend. No NAT gateway. |
 | Cost? | About $2 for an 8-hour demo day; about $160/month if left running. So it's created on the day and deleted the same day (cleanup in `docs/eks-setup.md`). |
 | Is it deployed now? | Not yet. It needs valid AWS credentials and budget approval; everything else is prepared. |
 

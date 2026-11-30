@@ -1,0 +1,5 @@
+# PHASE 2 overrides (two worker nodes). NOT used automatically.
+# Only after BOTH: (1) AWS approved the vCPU quota increase, and (2) explicit approval to scale.
+# Then the repository variable EKS_PHASE is set to "2" and the deploy job adds this file.
+hpa:
+  maxReplicas: 4      # one more backend pod than phase 1; everything else stays the same

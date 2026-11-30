@@ -36,3 +36,7 @@ kubeconfig*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Account-specific AWS values and filled policies (account ID, other projects' resource IDs).
+# Kept local so they are never published in this public repository.
+infra/aws/local/

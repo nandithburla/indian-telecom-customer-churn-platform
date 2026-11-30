@@ -251,12 +251,18 @@ jobs:
       # upgrade fails, so a broken release never stays live. Every release is kept
       # in Helm's history, so "helm rollback churn <revision>" restores an older one.
       # The ServiceMonitor is only enabled when the Prometheus Operator is installed.
+      # Phase 1 uses the chart defaults (1 node: backend HPA 2-3, frontend 1).
+      # Phase 2 settings are added ONLY when the repository variable EKS_PHASE is "2",
+      # which is set by hand after the quota increase and explicit approval.
       - name: Deploy to EKS with Helm
         run: |
           REGISTRY=${{ steps.ecr.outputs.registry }}
           if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then SM=true; else SM=false; fi
+          PHASE_VALUES=""
+          if [ "${{ vars.EKS_PHASE }}" = "2" ]; then PHASE_VALUES="-f helm/churn-platform/values-eks-phase2.yaml"; fi
+          echo "Deploying phase ${{ vars.EKS_PHASE || '1' }} $PHASE_VALUES"
           helm version --short
-          helm upgrade --install churn helm/churn-platform \
+          helm upgrade --install churn helm/churn-platform $PHASE_VALUES \
             --namespace churn-platform --create-namespace \
             --set backend.image.repository=$REGISTRY/churn-backend \
             --set backend.image.tag=${{ github.sha }} \

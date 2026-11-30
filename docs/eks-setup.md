@@ -33,16 +33,20 @@ The names must stay `churn-backend` and `churn-frontend`, because the workflow u
 
 ## 3. EKS cluster
 
+For this project the cluster is defined in **`infra/aws/eksctl-cluster.yaml`**
+(`telecom-churn-eks`, eu-north-1, **one t3.large**, min = desired = max = 1, no NAT gateway):
+
 ```bash
-eksctl create cluster --name <CLUSTER_NAME> --region <REGION> \
-  --nodegroup-name workers --node-type t3.medium --nodes 2 --managed \
-  --vpc-nat-mode Disable
+powershell -File infra/aws/check-account.ps1          # must print the project account and telecom-churn-deployer
+eksctl create cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
 ```
 
-Two `t3.medium` nodes have enough room for the app (up to 6 backend pods) plus the
-monitoring stack. Creating the cluster takes about 15–20 minutes.
+One t3.large (2 vCPU, 8 GiB) runs the phase-1 app (backend 2–3 pods, frontend 1) plus the
+monitoring stack. Creating the cluster takes about 15–20 minutes. A second node is added only
+after the vCPU quota increase **and** explicit approval:
+`eksctl scale nodegroup --cluster telecom-churn-eks --name workers --nodes 2 --nodes-min 2 --nodes-max 2 --profile telecom-churn`.
 
-`--vpc-nat-mode Disable` stops eksctl from creating a **NAT gateway** (billed per hour plus per GB).
+The config disables the NAT gateway, which eksctl would otherwise create (billed per hour plus per GB).
 The nodes then sit in public subnets, which is acceptable for a short demo. Pods stay protected:
 only the frontend LoadBalancer is exposed, and the backend Service is ClusterIP (internal only).
 

@@ -127,7 +127,7 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
   promotion, API and UI tests, image builds and Trivy. The deploy job (ECR → Helm on EKS → model
   version check) runs on `main` when `AWS_DEPLOY_ENABLED=true`.
 - **Kubernetes:** non-root containers with no capabilities, a read-only backend filesystem,
-  startup/readiness/liveness probes, resource limits, an HPA (2–6 pods) and an internal-only backend.
+  startup/readiness/liveness probes, resource limits, an HPA (backend 2–3 pods in phase 1) and an internal-only backend.
 - **Security scans:** frontend has **0 HIGH / 0 CRITICAL**. Backend has **0 CRITICAL**, with 53 HIGH in
   Debian packages that have no fix yet, documented in [docs/security-findings.md](docs/security-findings.md).
 - **No secrets in Git:** AWS access uses GitHub OIDC; all actions are pinned to commit SHAs.

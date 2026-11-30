@@ -62,7 +62,7 @@ Then:
 
 What the chart creates: a ServiceAccount (no API token), ConfigMap, backend Deployment
 (startup/readiness/liveness probes, read-only filesystem, non-root user 10001, no capabilities),
-backend ClusterIP Service, HPA (2–6 pods at 70% CPU), ServiceMonitor, frontend Deployment
+backend ClusterIP Service, HPA (backend 2–3 pods at 70% CPU in phase 1), ServiceMonitor, frontend Deployment (1 pod)
 (non-root user 101), frontend LoadBalancer Service, an optional Ingress and an optional Secret.
 
 ## D. CI/CD pipeline (`.github/workflows/ci-cd.yml`)
@@ -83,28 +83,38 @@ All actions are pinned to full commit SHAs.
 
 ## E. AWS EKS
 
-Follow **[eks-setup.md](eks-setup.md)**: budget alert, ECR repositories, cluster without a NAT
-gateway, GitHub OIDC role, access entry, GitHub variables, monitoring, cleanup.
+Project-specific plan, IAM policies, account check and cluster file: **[infra/aws/README.md](../infra/aws/README.md)**.
+General steps: [eks-setup.md](eks-setup.md). Region `eu-north-1`, cluster `telecom-churn-eks` (the account ID is kept in the git-ignored `infra/aws/local/values.json`).
 
-### Estimated cost (check with the AWS Pricing Calculator before creating anything)
+### Phased sizing
 
-Approximate on-demand prices; they vary by region and change over time.
+| | Phase 1 (now) | Phase 2 (only after quota approval **and** explicit approval) |
+|---|---|---|
+| Worker nodes | 1 × t3.large (min = desired = max = 1) | 2 × t3.large (`eksctl scale nodegroup … --nodes 2`, by hand) |
+| Backend | 2 pods, HPA 2–3 | HPA 2–4 (`-f values-eks-phase2.yaml`, enabled with repository variable `EKS_PHASE=2`) |
+| Frontend | 1 pod | 1 pod |
 
-| Resource | Approx. price | Per demo day (8 h) | If left running a month |
-|---|---|---|---|
-| EKS control plane | $0.10 / hour | $0.80 | ~$73 |
-| 2 × t3.medium nodes | ~$0.04–0.05 / hour each | ~$0.75 | ~$65 |
-| Node disks (2 × 20 GB gp3) | ~$0.08 / GB-month | < $0.10 | ~$3 |
-| 1 load balancer (frontend) | ~$0.025 / hour + data | ~$0.20 | ~$18 |
-| ECR storage (~1 GB) | ~$0.10 / GB-month | negligible | ~$0.10 |
-| NAT gateway | **not created** (`--vpc-nat-mode Disable`) | $0 | $0 |
-| **Total** | | **≈ $2 per 8-hour day** | **≈ $160 per month** |
+Why phases: the account's EC2 vCPU quota is 8 and other workloads already use 6, so only one
+2-vCPU node fits until AWS raises the quota to 16. The scheduled workflow
+`.github/workflows/quota-check.yml` checks the quota every 6 hours with a **read-only** role and
+opens a GitHub issue when it is approved. It never scales or changes anything.
 
-**Create it on the demo day and delete it the same day** (cleanup commands are in eks-setup.md,
-step 9). The monthly column shows why leaving it running is expensive.
+### Estimated cost (prices from the AWS Pricing API, eu-north-1)
+
+| Resource | Price | Phase 1, 8-hour day | Phase 1, 30 days | Phase 2, 8-hour day |
+|---|---|---|---|---|
+| EKS control plane | $0.10 / hour | $0.80 | ~$73 | $0.80 |
+| t3.large node(s) | $0.0864 / hour each | $0.69 | ~$63 | $1.38 |
+| Node disks (20 GB gp3 each) | $0.0836 / GB-month | ~$0.05 | ~$1.7 | ~$0.10 |
+| Load balancer (frontend) | $0.0266 / hour + $0.0076 / GB | ~$0.21 | ~$19 | ~$0.21 |
+| Public IPv4 (node(s) + LB) | $0.005 / hour each | ~$0.08 | ~$7 | ~$0.12 |
+| ECR storage (~1 GB) | ~$0.10 / GB-month | ~$0 | ~$0.10 | ~$0 |
+| NAT gateway | **not created** | $0 | $0 | $0 |
+| **Total** | | **≈ $1.85** | **≈ $165** | **≈ $2.60** |
+
+**Create it on the demo day and delete it the same day** (`eksctl delete cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn`).
+The 30-day column shows why leaving it running is expensive.
 
 ### Status
 
-AWS deployment has **not** been performed. The saved local AWS credentials are invalid
-(`InvalidClientTokenId`), and creating paid resources needs budget approval. Everything else is
-prepared: the workflow's deploy job, OIDC role instructions, the Helm chart and cleanup steps.
+AWS deployment has **not** been performed yet. It is approved stage by stage (see infra/aws/README.md).

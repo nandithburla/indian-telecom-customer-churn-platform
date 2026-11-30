@@ -1,0 +1,41 @@
+# EKS cluster for the Telecom Churn project ONLY (its own dedicated account; separate from all other projects).
+# Always run the account check first:   powershell -File infra/aws/check-account.ps1
+# Create (after approval):              eksctl create cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
+# Delete (after the demo):              eksctl delete cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: telecom-churn-eks
+  region: eu-north-1
+  # Tags on every resource, so costs and ownership are clearly this project's.
+  tags:
+    Project: telecom-churn
+    Owner: nandithburla
+    Purpose: demo
+
+# New, dedicated VPC. No NAT gateway (saves ~$0.045/h + data): the node uses a public subnet.
+# Only the frontend LoadBalancer is exposed; the backend Service stays internal.
+vpc:
+  nat:
+    gateway: Disable
+
+# Access entries (API mode): the GitHub deploy role is added to the cluster with an EKS access entry.
+accessConfig:
+  authenticationMode: API_AND_CONFIG_MAP
+
+managedNodeGroups:
+  - name: workers
+    # PHASE 1: one t3.large (2 vCPU, 8 GiB). The account's vCPU quota (8) has room for 2 more vCPUs.
+    instanceType: t3.large
+    # min = desired = max = 1: the node group can never add a second (paid) node by itself.
+    # PHASE 2 (only after quota approval AND explicit approval) is done by hand with:
+    #   eksctl scale nodegroup --cluster telecom-churn-eks --name workers --nodes 2 --nodes-min 2 --nodes-max 2 --profile telecom-churn
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    volumeSize: 20                 # GiB (gp3)
+    privateNetworking: false       # public subnet because there is no NAT gateway
+    labels: { project: telecom-churn }
+    tags:
+      Project: telecom-churn
