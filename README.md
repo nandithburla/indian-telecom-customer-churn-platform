@@ -128,6 +128,11 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
   version check) runs on `main` when `AWS_DEPLOY_ENABLED=true`.
 - **Kubernetes:** non-root containers with no capabilities, a read-only backend filesystem,
   startup/readiness/liveness probes, resource limits, an HPA (backend 2–3 pods in phase 1) and an internal-only backend.
+- **AWS:** running on Amazon EKS in eu-north-1 (one worker node in phase 1), images in ECR, Prometheus
+  and Grafana on the cluster, and an IAM policy that explicitly denies any action on another project's
+  resources in the same account. Details: [infra/aws/README.md](infra/aws/README.md).
+
+  ![Live prediction on EKS](docs/images/eks-prediction.jpg)
 - **Security scans:** frontend has **0 HIGH / 0 CRITICAL**. Backend has **0 CRITICAL**, with 53 HIGH in
   Debian packages that have no fix yet, documented in [docs/security-findings.md](docs/security-findings.md).
 - **No secrets in Git:** AWS access uses GitHub OIDC; all actions are pinned to commit SHAs.
@@ -156,7 +161,8 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
 | Backend API, bulk CSV, React frontend (6 sections) | ✅ Done and tested |
 | Docker, Trivy, Helm, Kubernetes, HPA, Prometheus, Grafana, alerts | ✅ Verified locally (Docker Desktop) |
 | GitHub Actions CI | ✅ Runs on every push |
-| AWS ECR/EKS deployment | ⏳ Prepared, not performed (needs AWS credentials and budget approval) |
+| AWS ECR/EKS deployment | ✅ Deployed on EKS (eu-north-1, 1 node): 13/13 end-to-end checks, HPA 2 → 3, monitoring live |
+| GitHub Actions deploy job | ⏳ OIDC role ready; switched on by adding one secret and three variables |
 
 ## Limitations
 
@@ -168,4 +174,4 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
 ## Future improvements
 
 A/B testing of retention offers, uplift modelling, a real label feed for continuous evaluation,
-role-based login (Admin and Analyst), Alertmanager notifications and an EKS deployment for the demo.
+role-based login (Admin and Analyst), Alertmanager notifications and HTTPS with a domain name for the EKS load balancer.

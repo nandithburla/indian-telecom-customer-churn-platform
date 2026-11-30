@@ -1,7 +1,8 @@
 # AWS EKS Setup (for the final cloud demonstration)
 
 This guide prepares AWS so the `deploy` job in `.github/workflows/ci-cd.yml` can push
-images to ECR and deploy to EKS. **Nothing here has been run yet.** Every value in
+images to ECR and deploy to EKS. For this project it **has been run** (see
+[infra/aws/README.md](../infra/aws/README.md) for the exact state and the two problems found). Every value in
 `<ANGLE_BRACKETS>` is a placeholder. Never commit real account IDs, ARNs or keys.
 
 > **Cost warning:** an EKS cluster costs money every hour it exists, even when idle
@@ -34,17 +35,22 @@ The names must stay `churn-backend` and `churn-frontend`, because the workflow u
 ## 3. EKS cluster
 
 For this project the cluster is defined in **`infra/aws/eksctl-cluster.yaml`**
-(`telecom-churn-eks`, eu-north-1, **one t3.large**, min = desired = max = 1, no NAT gateway):
+(`telecom-churn-eks`, eu-north-1, **one m7i-flex.large**, min = desired = max = 1, no NAT gateway):
 
 ```bash
 powershell -File infra/aws/check-account.ps1          # must print the project account and telecom-churn-deployer
 eksctl create cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
 ```
 
-One t3.large (2 vCPU, 8 GiB) runs the phase-1 app (backend 2–3 pods, frontend 1) plus the
+One m7i-flex.large (2 vCPU, 8 GiB, the same size as a t3.large; the account is on the AWS Free Tier plan, which only launches free-tier-eligible types) runs the phase-1 app (backend 2–3 pods, frontend 1) plus the
 monitoring stack. Creating the cluster takes about 15–20 minutes. A second node is added only
 after the vCPU quota increase **and** explicit approval:
 `eksctl scale nodegroup --cluster telecom-churn-eks --name workers --nodes 2 --nodes-min 2 --nodes-max 2 --profile telecom-churn`.
+
+If `eksctl create cluster` stops at the `vpc-cni` add-on or the managed node group with an
+`AccessDenied` for `eks:DescribeAddonConfiguration` or `iam:GetRole`, the admin policy is older than v3.
+Either apply v3, or create the add-on with `aws eks create-addon --addon-name vpc-cni` and use the
+self-managed node group in `infra/aws/eksctl-nodegroup-interim.yaml` (this is what the project runs now).
 
 The config disables the NAT gateway, which eksctl would otherwise create (billed per hour plus per GB).
 The nodes then sit in public subnets, which is acceptable for a short demo. Pods stay protected:

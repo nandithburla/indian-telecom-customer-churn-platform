@@ -1,4 +1,4 @@
-# Default settings for the churn platform chart = PHASE 1 on EKS (one t3.large node).
+# Default settings for the churn platform chart = PHASE 1 on EKS (one m7i-flex.large node).
 # Override per environment with -f values-local.yaml or --set key=value.
 # Phase 2 (only after the vCPU quota increase AND explicit approval): add -f values-eks-phase2.yaml.
 
@@ -43,7 +43,7 @@ frontend:
     port: 80
 
 # Horizontal Pod Autoscaler for the backend.
-# Phase 1 (one t3.large node): 2 to 3 pods. The node has ~1.9 vCPU for pods; at 3 backend
+# Phase 1 (one m7i-flex.large node): 2 to 3 pods. The node has ~1.9 vCPU for pods; at 3 backend
 # pods all requests total ~1.4 vCPU, leaving room for one extra pod during a rolling update.
 hpa:
   enabled: true

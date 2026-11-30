@@ -1,0 +1,37 @@
+# INTERIM worker node for telecom-churn-eks (self-managed node group).
+#
+# Why: the main config (eksctl-cluster.yaml) uses an EKS *managed* node group. Creating one
+# needs two read permissions that the current admin policy does not have yet
+# (iam:GetRole on the EKS node-group service-linked role, eks:DescribeAddonConfiguration).
+# A self-managed node group (an EC2 Auto Scaling group that eksctl creates) needs neither,
+# so the cluster can run now. Same size and limits: ONE m7i-flex.large (2 vCPU, 8 GiB), min = desired = max = 1.
+#
+# Create:  eksctl create nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --profile telecom-churn
+# Switch to the managed group later (after the policy update), one node at a time because of the vCPU quota:
+#   eksctl delete nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --approve --profile telecom-churn
+#   eksctl create nodegroup -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: telecom-churn-eks
+  region: eu-north-1
+  tags:
+    Project: telecom-churn
+
+nodeGroups:
+  - name: workers-interim
+    instanceType: m7i-flex.large
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1                     # can never add a second (paid) node by itself
+    volumeSize: 20                 # GiB
+    volumeType: gp3
+    privateNetworking: false       # public subnet because there is no NAT gateway
+    disableIMDSv1: true            # only the more secure IMDSv2
+    ssh:
+      allow: false                 # no SSH access to the node
+    labels: { project: telecom-churn }
+    tags:
+      Project: telecom-churn

@@ -113,7 +113,11 @@ Short, simple answers to likely questions, grouped by topic.
 
 | Question | Answer |
 |---|---|
-| What would run on AWS? | ECR (images), EKS with one t3.large node in phase 1 (a second node only after a quota increase and explicit approval) and one load balancer for the frontend. No NAT gateway. |
+| What runs on AWS? | ECR (images), EKS with one m7i-flex.large node (2 vCPU, 8 GiB) in phase 1 (a second node only after a quota increase and explicit approval) and one load balancer for the frontend. No NAT gateway. |
+| Why m7i-flex.large and not t3.large? | The AWS account is on the Free Tier plan, which only launches free-tier-eligible types. m7i-flex.large has the same 2 vCPU and 8 GiB, so the sizing and the vCPU quota use stay the same. |
+| Why a self-managed node group right now? | A managed node group needed two read permissions the admin policy did not have yet. Instead of widening the policy myself, I used a self-managed group (an Auto Scaling group, min = max = 1) that the policy already allowed, and added the two permissions to the policy file for the owner to apply. |
+| How did you prove the other project is safe? | The admin policy has explicit Deny statements for its clusters, VPC, NAT gateway, instances, load balancer, target group, registries, roles and tagged node resources. I checked it: describing `mandi-eks` returns "explicit deny". |
+| What did the EKS test show? | 13/13 end-to-end checks through the AWS load balancer, the HPA went 2 → 3 under load with 8,511 requests and 0 failures, all Prometheus targets up, and the drift alert fired after the tariff-hike upload. |
 | Cost? | About $2 for an 8-hour demo day; about $160/month if left running. So it's created on the day and deleted the same day (cleanup in `docs/eks-setup.md`). |
 | Is it deployed now? | Not yet. It needs valid AWS credentials and budget approval; everything else is prepared. |
 

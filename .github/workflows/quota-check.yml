@@ -83,7 +83,7 @@ jobs:
           cat > body.md <<EOF
           The EC2 On-Demand Standard vCPU quota in **eu-north-1** is now **$VALUE** (latest request status: **$STATUS**).
 
-          Nothing has been changed. The cluster still runs **Phase 1** (1 x t3.large, backend HPA 2-3, frontend 1).
+          Nothing has been changed. The cluster still runs **Phase 1** (1 x m7i-flex.large, backend HPA 2-3, frontend 1).
 
           **Phase 2 checklist (only after your explicit approval):**
           1. \`powershell -File infra/aws/check-account.ps1\` must print the project account and telecom-churn-deployer.
@@ -91,7 +91,7 @@ jobs:
           3. Optionally raise the backend HPA maximum to 4: set the repository variable \`EKS_PHASE=2\` and re-run the CI/CD workflow.
           4. Verify: 2 Ready nodes, pods running, HPA, Prometheus targets, \`python scripts/e2e_test.py\`.
 
-          Extra cost of the second t3.large: about \$0.0864 per hour.
+          Extra cost of the second m7i-flex.large: about \$0.1018 per hour.
           EOF
           sed -i 's/^          //' body.md
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label "$LABEL" --body-file body.md

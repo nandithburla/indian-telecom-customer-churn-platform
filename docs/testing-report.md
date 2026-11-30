@@ -22,6 +22,7 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 | Frontend (Vitest + Testing Library) | 10 | ✅ 10 passed |
 | End-to-end, Docker Compose | 13 checks | ✅ 13/13 |
 | End-to-end, Kubernetes (Helm) | 13 checks | ✅ 13/13 |
+| End-to-end, **AWS EKS** (public load balancer) | 13 checks | ✅ 13/13 |
 | CI job 1 simulated in a fresh clone | – | ✅ passed in 74 s |
 
 ## ML tests (26)
@@ -85,6 +86,34 @@ causes no horizontal overflow on all 6 pages. The bulk upload error state lists 
 | Alert rules loaded | ✅ 8 rules in 3 groups; drift, high-risk-spike and max-replicas alerts went pending under the matching test conditions |
 | Grafana dashboards | ✅ all 3 loaded by the sidecar; every panel query returns data ("live model quality" only after outcomes are uploaded) |
 
+## AWS EKS deployment (1 December 2026)
+
+Cluster `telecom-churn-eks` (eu-north-1, Kubernetes 1.34) with one **m7i-flex.large** worker
+(2 vCPU, 8 GiB), phase-1 settings. Images built from commit `e090564`, scanned and pushed to ECR,
+then deployed with `infra/aws/deploy-from-workstation.ps1` (the same Helm steps as the CI deploy job).
+
+| Test | Result |
+|---|---|
+| Trivy on the deployed images (fixable HIGH/CRITICAL) | ✅ 0 in backend, 0 in frontend |
+| Helm install (`--wait --atomic`) | ✅ revision 1 deployed; backend 2/2, frontend 1/1 ready |
+| Deployed model version | ✅ `/api/model-info` reports `e09056405c…`, the commit the model was trained for |
+| End-to-end through the AWS load balancer | ✅ 13/13 (SIM-007178 → 0.9108 High; 402-row bulk CSV; drift significant, max PSI 4.60) |
+| HPA under load (load-test job, 3 min) | ✅ backend scaled 2 → 3 and stopped at the phase-1 maximum; 8,511 requests, 0 failed |
+| metrics-server | ✅ `kubectl top` works; HPA reads CPU |
+| Prometheus targets | ✅ all up: backend 3/3, kubelet, apiserver, coredns, node-exporter, kube-state-metrics, Grafana, Alertmanager |
+| Custom metrics | ✅ `churn_predictions_total`, `churn_probability`, `churn_feature_drift_psi`, `churn_model_info` and others scraped |
+| Alerts | ✅ `ChurnFeatureDriftSignificant` fired after the tariff-hike upload (expected); `Watchdog` firing shows the alert pipeline works |
+| Live UI in a browser | ✅ dashboard and prediction pages render with charts, SHAP and recommendations (`docs/images/eks-*.jpg`) |
+| Mandi-to-Market protection | ✅ `eks:DescribeCluster` on `mandi-eks` returns an **explicit deny** from the admin policy |
+
+Two problems found and solved during the deployment:
+1. **The account is on the AWS Free Tier plan**, which only launches free-tier-eligible instance types.
+   `t3.large` was refused, so the node is an `m7i-flex.large` (same 2 vCPU / 8 GiB, same vCPU quota use).
+2. **Two read permissions were missing** from the admin policy for an EKS *managed* node group
+   (`iam:GetRole` on the EKS service-linked roles, `eks:DescribeAddonConfiguration`). They are added to
+   the policy file. Until that policy version is applied, the node runs in an interim *self-managed*
+   node group (`infra/aws/eksctl-nodegroup-interim.yaml`) with the same size and min = max = 1.
+
 ## Security scans (Trivy 0.70.0, CI settings)
 
 | Image | Gate (CRITICAL with fix) | Report (HIGH+CRITICAL) |
@@ -96,6 +125,7 @@ Details: [security-findings.md](security-findings.md).
 
 ## Not tested
 
-- **AWS ECR/EKS deployment:** not performed (credentials invalid; needs budget approval).
+- **CI/CD deploy job on AWS:** the cluster and the OIDC deploy role exist, but the GitHub secret and variables
+  that switch the job on are not set yet (see infra/aws/README.md), so the deployment above was run from a workstation.
 - **Alertmanager notifications:** not tested; no e-mail or Slack receiver is configured.
-- **Load beyond one laptop:** the HPA test ran on a single-node local cluster.
+- **Load beyond one node:** both HPA tests ran on single-node clusters (Docker Desktop and EKS phase 1).

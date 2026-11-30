@@ -26,8 +26,10 @@ accessConfig:
 
 managedNodeGroups:
   - name: workers
-    # PHASE 1: one t3.large (2 vCPU, 8 GiB). The account's vCPU quota (8) has room for 2 more vCPUs.
-    instanceType: t3.large
+    # PHASE 1: one m7i-flex.large (2 vCPU, 8 GiB, same size as a t3.large). It is used because this account is on
+    # the AWS Free Tier plan, which only launches free-tier-eligible types; t3.large is not one of them.
+    # The account's vCPU quota (8) has room for exactly these 2 more vCPUs.
+    instanceType: m7i-flex.large
     # min = desired = max = 1: the node group can never add a second (paid) node by itself.
     # PHASE 2 (only after quota approval AND explicit approval) is done by hand with:
     #   eksctl scale nodegroup --cluster telecom-churn-eks --name workers --nodes 2 --nodes-min 2 --nodes-max 2 --profile telecom-churn

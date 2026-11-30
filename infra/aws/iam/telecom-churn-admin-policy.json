@@ -18,7 +18,7 @@
       "Effect": "Allow",
       "Action": [
         "eks:CreateCluster", "eks:ListClusters", "eks:DescribeAddonVersions",
-        "eks:ListAccessPolicies", "eks:DescribeClusterVersions"
+        "eks:ListAccessPolicies", "eks:DescribeClusterVersions", "eks:DescribeAddonConfiguration"
       ],
       "Resource": "*"
     },
@@ -69,6 +69,12 @@
       "Effect": "Allow",
       "Action": ["iam:ListOpenIDConnectProviders", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListRoles"],
       "Resource": "*"
+    },
+    {
+      "Sid": "ReadEksServiceLinkedRoles",
+      "Effect": "Allow",
+      "Action": "iam:GetRole",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/aws-service-role/eks*.amazonaws.com/*"
     },
     {
       "Sid": "ServiceLinkedRolesOnlyForEksServices",
