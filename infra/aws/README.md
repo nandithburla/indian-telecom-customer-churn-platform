@@ -40,7 +40,8 @@ protected) are **not committed**, because this repository is public. They live i
 - **Explicit Deny statements** (a Deny always beats an Allow) cover:
   - the other project's EKS clusters
   - any change inside its VPC, plus its VPC, NAT gateway and instances by ID
-  - its load balancer, its `mandi-*` ECR repositories and IAM roles, and its node auto-scaling groups
+  - its load balancer and target group, its `mandi-*` ECR repositories and IAM roles
+  - anything tagged `eks:cluster-name = mandi-eks` (its node auto-scaling group and launch template)
   - any change to the shared GitHub OIDC provider
   - creating, changing or deleting **any** IAM user, group, access key or login profile
 - The GitHub OIDC provider already exists in the account (AWS allows one per URL), so the Telecom

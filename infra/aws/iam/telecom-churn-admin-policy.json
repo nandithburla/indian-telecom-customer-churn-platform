@@ -67,8 +67,16 @@
     {
       "Sid": "IamReadAndServiceLinkedRoles",
       "Effect": "Allow",
-      "Action": ["iam:ListOpenIDConnectProviders", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListRoles", "iam:CreateServiceLinkedRole"],
+      "Action": ["iam:ListOpenIDConnectProviders", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListRoles"],
       "Resource": "*"
+    },
+    {
+      "Sid": "ServiceLinkedRolesOnlyForEksServices",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"iam:AWSServiceName": [
+        "eks.amazonaws.com", "eks-nodegroup.amazonaws.com", "autoscaling.amazonaws.com", "elasticloadbalancing.amazonaws.com"]}}
     },
     {
       "Sid": "EcrOnlyChurnRepositories",
@@ -89,11 +97,17 @@
       "Sid": "ReadOnlyChecks",
       "Effect": "Allow",
       "Action": [
-        "sts:GetCallerIdentity", "ssm:GetParameter", "ssm:GetParameters", "kms:DescribeKey",
+        "sts:GetCallerIdentity", "kms:DescribeKey",
         "servicequotas:GetServiceQuota", "servicequotas:ListServiceQuotas", "pricing:GetProducts",
-        "budgets:ViewBudget", "budgets:ModifyBudget", "logs:DescribeLogGroups"
+        "budgets:ViewBudget", "logs:DescribeLogGroups"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "SsmOnlyPublicAwsParameters",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:eu-north-1::parameter/aws/service/*"
     },
     {
       "Sid": "DenyMandiClusters",
@@ -131,6 +145,7 @@
       "Resource": [
         "arn:aws:elasticloadbalancing:eu-north-1:<ACCOUNT_ID>:loadbalancer/net/mandi-demo-nlb/*",
         "arn:aws:elasticloadbalancing:eu-north-1:<ACCOUNT_ID>:listener/net/mandi-demo-nlb/*",
+        "arn:aws:elasticloadbalancing:eu-north-1:<ACCOUNT_ID>:targetgroup/<MANDI_TARGET_GROUP_NAME>/*",
         "arn:aws:ecr:*:<ACCOUNT_ID>:repository/mandi-*",
         "arn:aws:iam::<ACCOUNT_ID>:role/mandi-*"
       ]
@@ -140,7 +155,14 @@
       "Effect": "Deny",
       "Action": "autoscaling:*",
       "Resource": "*",
-      "Condition": {"StringEquals": {"aws:ResourceTag/eks:cluster-name": "mandi-eks"}}
+      "Condition": {"StringEquals": {"autoscaling:ResourceTag/eks:cluster-name": "mandi-eks"}}
+    },
+    {
+      "Sid": "DenyMandiNodeLaunchTemplates",
+      "Effect": "Deny",
+      "Action": "ec2:*",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"ec2:ResourceTag/eks:cluster-name": "mandi-eks"}}
     },
     {
       "Sid": "DenyChangingSharedGitHubOidcProvider",

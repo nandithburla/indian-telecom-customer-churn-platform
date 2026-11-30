@@ -6,7 +6,7 @@
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $valuesFile = Join-Path $here "local\values.json"
 if (-not (Test-Path $valuesFile)) {
-    Write-Error "Missing $valuesFile. Create it with the keys ACCOUNT_ID, MANDI_VPC_ID, MANDI_NAT_GATEWAY_ID, MANDI_INSTANCE_ID_1..3."
+    Write-Error "Missing $valuesFile. Create it with the keys ACCOUNT_ID, MANDI_VPC_ID, MANDI_NAT_GATEWAY_ID, MANDI_INSTANCE_ID_1..3, MANDI_TARGET_GROUP_NAME."
     exit 1
 }
 $values = Get-Content $valuesFile -Raw | ConvertFrom-Json
