@@ -121,11 +121,12 @@ GitHub → Settings → Secrets and variables → Actions:
 | Secret | `AWS_ROLE_TO_ASSUME` | ARN of `github-telecom-churn-deploy` | ✅ set |
 | Variable | `AWS_REGION` | `eu-north-1` | ✅ set |
 | Variable | `EKS_CLUSTER_NAME` | `telecom-churn-eks` | ✅ set |
-| Variable | `AWS_DEPLOY_ENABLED` | `true` = deploy on every push to `main` | **not set** (manual deploys only, until approved) |
+| Variable | `AWS_DEPLOY_ENABLED` | `true` = deploy on every push to `main` | ✅ set to `true` (approved after the first manual deploy succeeded) |
 
 Get the role ARN on your computer (it contains the account ID, so it is kept out of this repository):
 `aws iam get-role --role-name github-telecom-churn-deploy --query Role.Arn --output text --profile telecom-churn`
 
+- **Automatic deploy:** every push to `main` deploys after all checks pass. To pause it, set `AWS_DEPLOY_ENABLED` to `false`.
 - **Manual deploy:** Actions → CI/CD → **Run workflow** on `main`, tick **"Deploy this commit to EKS"**. The deploy job
   runs only after the tests, the model quality gate, the image build and the Trivy scan have passed.
 - **What it does:** prints the OIDC identity, assumes the deploy role (no stored AWS keys), pushes both images

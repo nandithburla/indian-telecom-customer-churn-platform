@@ -162,7 +162,7 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
 | Docker, Trivy, Helm, Kubernetes, HPA, Prometheus, Grafana, alerts | ✅ Verified locally (Docker Desktop) |
 | GitHub Actions CI | ✅ Runs on every push |
 | AWS ECR/EKS deployment | ✅ Deployed on EKS (eu-north-1, 1 node): 13/13 end-to-end checks, HPA 2 → 3, monitoring live |
-| GitHub Actions deploy job | ✅ First CI deploy succeeded (run #14, commit `f003c69`): OIDC login, ECR push, Helm revision 2, model version verified. Deploys are manual ("Run workflow" + "deploy"); deploy-on-push is off until approved |
+| GitHub Actions deploy job | ✅ First CI deploy succeeded (run #14, commit `f003c69`): OIDC login, ECR push, Helm revision 2, model version verified. Every push to `main` now deploys automatically after tests, quality gate and Trivy scan; manual "Run workflow" + "deploy" also works |
 
 ## Limitations
 

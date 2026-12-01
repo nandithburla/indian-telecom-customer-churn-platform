@@ -135,7 +135,8 @@ Not yet on EKS: the new backend image has not been deployed, and the running pod
 ## CI/CD deploy from GitHub Actions (1 December 2026)
 
 First deployment by the pipeline itself, started by hand (Actions → CI/CD → Run workflow, "deploy" ticked) on
-commit `f003c69` (includes the drift fix `022304c`). Deploy-on-push stays off (`AWS_DEPLOY_ENABLED` not set).
+commit `f003c69` (includes the drift fix `022304c`). After this succeeded, deploy-on-push was switched on
+(`AWS_DEPLOY_ENABLED=true`); the first automatic deploy is recorded below the table.
 
 | Check | Evidence | Result |
 |---|---|---|
@@ -162,7 +163,6 @@ Details: [security-findings.md](security-findings.md).
 
 ## Not tested
 
-- **Deploy on every push:** off on purpose until approved; only the manual deploy has been tested.
 - **Alertmanager e-mail on EKS:** prepared and tested locally with dummy values; real delivery needs the
   owner's app password (`infra/aws/set-alert-email.ps1`).
 - **More than one node:** not planned; the project stays on one node.
