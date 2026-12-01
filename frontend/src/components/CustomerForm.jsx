@@ -31,7 +31,8 @@ export const DEFAULT_CUSTOMER = {
 
 function NumberField({ name, step, value, onChange }) {
   const meta = FEATURES[name];
-  const unit = meta.unit && meta.unit !== "ratio" ? ` (${meta.unit})` : "";
+  // Units that the label already says in words ("Days since…", "Months with…") are not repeated.
+  const unit = meta.unit && !["ratio", "days", "months", "min"].includes(meta.unit) ? ` (${meta.unit})` : "";
   return (
     <label className="field">
       <span className="field-label">{meta.label}{unit}</span>
