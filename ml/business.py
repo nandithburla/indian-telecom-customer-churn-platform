@@ -90,4 +90,10 @@ def recommend(values: dict, increasing_factors: list[dict], risk: str, arpu: flo
         if a["action"] not in seen:
             seen.add(a["action"])
             unique.append(a)
+    # A plain reminder is redundant when the more specific reminder-with-offer is already suggested.
+    unique = [a for a in unique if SUPERSEDED_BY.get(a["action"]) not in seen]
     return unique[:4]
+
+
+# Action -> the more specific action that makes it redundant.
+SUPERSEDED_BY = {"Send a recharge reminder": "Send a recharge reminder with a suitable plan offer"}

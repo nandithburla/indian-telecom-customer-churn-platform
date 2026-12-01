@@ -1,13 +1,16 @@
-// Small reusable UI building blocks: cards, KPI tiles, badges and loading/error/empty states.
+// Small reusable UI building blocks: cards, KPI tiles, badges, tooltips, page intros,
+// "what this shows" insight boxes and loading/error/empty states.
+import { useId } from "react";
+import { GLOSSARY } from "../utils/glossary.js";
 import { RISK_COLORS, pct } from "../utils/format.js";
 
-export function Card({ title, subtitle, actions, children, className = "" }) {
+export function Card({ title, subtitle, actions, children, className = "", info }) {
   return (
     <section className={`card ${className}`}>
       {(title || actions) && (
         <header className="card-header">
           <div>
-            {title && <h2>{title}</h2>}
+            {title && <h2>{title}{info && <Info term={info} />}</h2>}
             {subtitle && <p className="muted small">{subtitle}</p>}
           </div>
           {actions}
@@ -18,18 +21,74 @@ export function Card({ title, subtitle, actions, children, className = "" }) {
   );
 }
 
-export function Kpi({ label, value, hint, tone }) {
+// ⓘ next to a word: hover, focus (keyboard) or tap shows the short meaning from the glossary.
+export function Info({ term, text }) {
+  const id = useId();
+  const entry = GLOSSARY[term];
+  const tip = text || (entry ? `${entry.term}: ${entry.long}` : term);
+  return (
+    <span className="info">
+      <button type="button" className="info-btn" aria-label={`What is ${entry?.term || term}?`} aria-describedby={id}>i</button>
+      <span role="tooltip" id={id} className="info-tip">{tip}</span>
+    </span>
+  );
+}
+
+// A technical word with its 2–4 word meaning in brackets, e.g. "SHAP (factor influence score)".
+export function Term({ name, children }) {
+  const entry = GLOSSARY[name];
+  return (
+    <span className="term">
+      {children || entry?.term}
+      {entry && <span className="term-short"> ({entry.short.toLowerCase()})</span>}
+    </span>
+  );
+}
+
+// Short introduction at the top of a page: what it is for and how to use it.
+export function PageIntro({ icon, children, steps }) {
+  return (
+    <div className="page-intro">
+      {icon && <span className="page-intro-icon" aria-hidden="true">{icon}</span>}
+      <div>
+        <p>{children}</p>
+        {steps && (
+          <ol className="steps-inline">
+            {steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Highlighted one-line takeaway above a chart ("What this shows").
+export function Insight({ children, tone = "info" }) {
+  return (
+    <p className={`insight insight-${tone}`}>
+      <span className="insight-label">What this shows</span>
+      {children}
+    </p>
+  );
+}
+
+export function Kpi({ label, value, hint, tone, info, icon }) {
   return (
     <div className={`kpi ${tone ? `kpi-${tone}` : ""}`}>
-      <span className="kpi-label">{label}</span>
+      <span className="kpi-label">
+        {icon && <span className="kpi-icon" aria-hidden="true">{icon}</span>}
+        {label}{info && <Info term={info} />}
+      </span>
       <strong className="kpi-value">{value}</strong>
       {hint && <span className="kpi-hint">{hint}</span>}
     </div>
   );
 }
 
+const RISK_WORDS = { Low: "Low risk", Medium: "Medium risk", High: "High risk" };
+
 export function RiskBadge({ level }) {
-  return <span className="risk-badge" style={{ background: RISK_COLORS[level] || "#888" }}>{level} risk</span>;
+  return <span className={`risk-badge risk-${String(level).toLowerCase()}`} style={{ background: RISK_COLORS[level] || "#888" }}>{RISK_WORDS[level] || `${level} risk`}</span>;
 }
 
 // Horizontal bar showing a probability, coloured by risk level.
@@ -54,8 +113,8 @@ export function ErrorState({ message, onRetry }) {
   );
 }
 
-export function Empty({ text }) {
-  return <div className="state state-empty">{text}</div>;
+export function Empty({ text, icon = "👆" }) {
+  return <div className="state state-empty"><span aria-hidden="true">{icon}</span>{text}</div>;
 }
 
 // Wraps a data-loading block: shows loading, error or the content.
@@ -72,9 +131,22 @@ export function Tabs({ tabs, active, onChange }) {
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={active === t.id}
           className={`tab ${active === t.id ? "tab-active" : ""}`} onClick={() => onChange(t.id)}>
-          {t.label}
+          {t.icon && <span aria-hidden="true">{t.icon} </span>}{t.label}
         </button>
       ))}
     </div>
+  );
+}
+
+// A section that can be opened and closed (used for technical details).
+export function Collapsible({ title, subtitle, children, open = false }) {
+  return (
+    <details className="collapsible" open={open}>
+      <summary>
+        <span className="collapsible-title">{title}</span>
+        {subtitle && <span className="muted small"> {subtitle}</span>}
+      </summary>
+      <div className="collapsible-body">{children}</div>
+    </details>
   );
 }

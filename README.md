@@ -70,7 +70,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | ML | Python 3.14, pandas, scikit-learn, XGBoost (`xgboost-cpu`), imbalanced-learn (SMOTE), SHAP, matplotlib |
 | Backend | FastAPI, Pydantic, Uvicorn, prometheus-client, JSON logging |
 | Frontend | React 19, Vite, React Router, Recharts |
-| Testing | pytest (69 tests), Vitest + Testing Library (10), end-to-end script (13 checks) |
+| Testing | pytest (70 tests), Vitest + Testing Library (14), end-to-end script (13 checks) |
 | DevOps | Git, GitHub Actions (SHA-pinned), Docker, Trivy, Helm, Kubernetes, HPA |
 | Cloud | Amazon ECR, Amazon EKS, IAM with GitHub OIDC (no stored keys) |
 | Monitoring | Prometheus, PromQL, Grafana, Alertmanager (kube-prometheus-stack) |
@@ -101,7 +101,7 @@ kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 808
 Tests:
 
 ```bash
-pytest ml/tests -q            # 26 ML tests
+pytest ml/tests -q            # 27 ML tests
 cd backend && pytest -q       # 43 API tests
 cd frontend && npm test       # 10 UI tests
 python scripts/e2e_test.py --base-url http://localhost:8088   # 13 end-to-end checks
@@ -112,14 +112,19 @@ HPA demo: `kubectl apply -f k8s/demo/load-test-job.yaml`.
 
 ![Customer analytics](docs/images/analytics.png)
 
-## Frontend sections
+## Frontend pages (plain language, for non-experts)
 
-1. **Executive dashboard:** customers, churn, high risk, revenue at risk, operator comparison.
-2. **Customer prediction:** form (or load by ID) → probability, risk, SHAP reasons, actions.
-3. **Prediction explanation:** pick customers (sorted by revenue at risk) and see why they are at risk.
-4. **Customer analytics:** operators, circles and states, segments, recharge/usage/network/complaints, revenue at risk, tariff-hike impact.
-5. **Bulk prediction:** CSV upload, validation, results and CSV download.
-6. **Model insights:** 18-model comparison, curves, confusion matrix, SHAP importance, thresholds, live drift, outcome evaluation, model history.
+Every page starts with a short introduction, every chart with a one-line "What this shows" takeaway, and every
+technical word has an ⓘ tooltip with a 2–4 word meaning (glossary in `frontend/src/utils/glossary.js`).
+
+1. **Start here:** what the platform does, live headline numbers, how it works in 4 steps, one-click examples, glossary.
+2. **Overview dashboard:** customers, who left, who is flagged, high risk, revenue at risk, how the numbers fit together.
+3. **Check one customer:** pick an example or load an ID → verdict in words, reasons (SHAP), suggested actions.
+4. **Explain existing customers:** riskiest customers first; reasons, actions and what really happened.
+5. **Score many customers:** download a sample CSV, upload, summary, results download.
+6. **Customer insights:** regions, customer groups (K-Means), warning signs, money at risk, price-increase scenario.
+7. **How good is the model?:** leavers caught, correct alerts, right/wrong table, how the model was chosen; full
+   technical detail (18-model comparison, curves, thresholds, drift, outcome check, history) in a collapsible section.
 
 ## DevOps and security
 

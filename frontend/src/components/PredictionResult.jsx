@@ -1,59 +1,100 @@
-// Shows one prediction: probability, risk, segment, revenue at risk,
-// the SHAP explanation and the retention recommendations.
+// Shows one prediction in plain language:
+//  1. the verdict ("91% chance this customer will leave") with the risk level,
+//  2. the key facts (predicted to leave, customer group, money at risk),
+//  3. WHY: the factors that push the risk up or down (SHAP), as sentences and a chart,
+//  4. WHAT TO DO: the retention actions, as cards.
 import { ShapChart } from "./charts.jsx";
-import { Card, ProbabilityBar, RiskBadge } from "./ui.jsx";
-import { label, pct, rupees } from "../utils/format.js";
+import { Card, Info, ProbabilityBar, RiskBadge } from "./ui.jsx";
+import { ACTIVITY_NAMES, FEATURES, featureLabel, featureValue, shortVersion } from "../utils/glossary.js";
+import { pct, rupees } from "../utils/format.js";
+
+const VERDICT = {
+  High: { title: "High risk: act now", advice: "Contact this customer soon with a retention offer." },
+  Medium: { title: "Medium risk: keep an eye", advice: "Include this customer in the next engagement campaign." },
+  Low: { title: "Low risk: likely to stay", advice: "No special action needed; keep the usual service." },
+};
+
+function Reason({ factor, direction }) {
+  const help = FEATURES[factor.feature]?.help;
+  return (
+    <li className={`reason reason-${direction}`}>
+      <span className="reason-arrow" aria-hidden="true">{direction === "up" ? "▲" : "▼"}</span>
+      <div>
+        <strong>{featureLabel(factor.feature)}: {featureValue(factor.feature, factor.value)}</strong>
+        {help && <span className="muted small">{help}</span>}
+      </div>
+    </li>
+  );
+}
 
 export default function PredictionResult({ result, actualOutcome }) {
   const { explanation } = result;
+  const verdict = VERDICT[result.risk_level] || VERDICT.Low;
+  const up = explanation.increasing.slice(0, 4);
+  const down = explanation.decreasing.slice(0, 3);
+
   return (
-    <div className="result-grid">
-      <Card title="Prediction" subtitle={`Model ${result.model_version}`}>
-        <div className="result-headline">
+    <div className="result">
+      <section className={`verdict verdict-${result.risk_level.toLowerCase()}`} aria-live="polite">
+        <div className="verdict-main">
           <span className="big-number" data-testid="probability">{pct(result.churn_probability)}</span>
-          <RiskBadge level={result.risk_level} />
+          <div>
+            <RiskBadge level={result.risk_level} />
+            <h2>{verdict.title}</h2>
+            <p>
+              {pct(result.churn_probability)} chance that this customer stops using the SIM or moves to another
+              operator in the next 60 days. {verdict.advice}
+            </p>
+          </div>
         </div>
         <ProbabilityBar probability={result.churn_probability} level={result.risk_level} />
-        <dl className="facts">
-          <dt>Predicted to churn</dt><dd>{result.predicted_churn ? "Yes" : "No"}</dd>
-          <dt>Customer segment</dt><dd>{result.segment}</dd>
-          <dt>Revenue at risk (12 months)</dt><dd>{rupees(result.revenue_at_risk)}</dd>
+        <div className="verdict-facts">
+          <div><span>Flagged as likely to leave?<Info term="threshold" text="Flagged when the chance is above the cut-off value chosen on validation data (see “How good is the model?”)." /></span>
+            <strong>{result.predicted_churn ? "Yes" : "No"}</strong></div>
+          <div><span>Customer group<Info term="segment" /></span><strong>{result.segment}</strong></div>
+          <div><span>Revenue at risk (12 months)<Info term="revenueAtRisk" /></span><strong>{rupees(result.revenue_at_risk)}</strong></div>
           {actualOutcome && (
-            <>
-              <dt>Actual outcome (simulated)</dt>
-              <dd>{actualOutcome.churned ? "Churned" : "Stayed"} · {label(actualOutcome.activity_status)}</dd>
-            </>
+            <div><span>What really happened (simulated)</span>
+              <strong>{actualOutcome.churned ? "Left" : "Stayed"} · {ACTIVITY_NAMES[actualOutcome.activity_status]?.text || actualOutcome.activity_status}</strong></div>
           )}
-        </dl>
-        <p className="muted small">Revenue at risk = monthly ARPU × 12 months × churn probability. It is an expected
-          exposure for planning, not guaranteed lost revenue.</p>
-      </Card>
-
-      <Card title="Why this prediction?" subtitle="SHAP contributions of the most influential features">
-        <ShapChart factors={explanation.top_factors} />
-        <div className="factor-columns">
-          <div>
-            <h3 className="up">Raising the risk</h3>
-            <ul>{explanation.increasing.slice(0, 4).map((f) => <li key={f.feature}>{label(f.feature)} <span className="muted">({String(f.value)})</span></li>)}</ul>
-          </div>
-          <div>
-            <h3 className="down">Lowering the risk</h3>
-            <ul>{explanation.decreasing.slice(0, 4).map((f) => <li key={f.feature}>{label(f.feature)} <span className="muted">({String(f.value)})</span></li>)}</ul>
-          </div>
         </div>
-        <p className="muted small">{explanation.note}</p>
-      </Card>
+      </section>
 
-      <Card title="Recommended retention actions" subtitle="Rule-based suggestions; their effect on churn has not been measured">
-        <ol className="recommendations">
-          {result.recommendations.map((r) => (
-            <li key={r.action}>
-              <div className="rec-head"><strong>{r.action}</strong><span className={`priority priority-${r.priority.toLowerCase()}`}>{r.priority}</span></div>
-              <span className="muted">{r.reason}</span>
-            </li>
-          ))}
-        </ol>
-      </Card>
+      <div className="result-grid">
+        <Card title="Why this prediction?" info="shap"
+          subtitle="The factors that moved this customer's risk the most, worked out with SHAP (factor influence score).">
+          <div className="factor-columns">
+            <div>
+              <h3 className="up">Raising the risk</h3>
+              {up.length ? <ul className="reasons">{up.map((f) => <Reason key={f.feature} factor={f} direction="up" />)}</ul>
+                : <p className="muted small">Nothing important raises the risk.</p>}
+            </div>
+            <div>
+              <h3 className="down">Lowering the risk</h3>
+              {down.length ? <ul className="reasons">{down.map((f) => <Reason key={f.feature} factor={f} direction="down" />)}</ul>
+                : <p className="muted small">Nothing important lowers the risk.</p>}
+            </div>
+          </div>
+          <details className="mini-details">
+            <summary>Show the influence chart</summary>
+            <ShapChart factors={explanation.top_factors} />
+          </details>
+          <p className="muted small">{explanation.note}</p>
+        </Card>
+
+        <Card title="What should the retention team do?"
+          subtitle="Suggested actions based on this customer's own risk factors. Their effect has not been measured yet.">
+          <ol className="recommendations">
+            {result.recommendations.map((r) => (
+              <li key={r.action} className={`rec rec-${r.priority.toLowerCase()}`}>
+                <div className="rec-head"><strong>{r.action}</strong><span className={`priority priority-${r.priority.toLowerCase()}`}>{r.priority}</span></div>
+                <span className="muted">{r.reason}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+      <p className="muted small model-note">Prediction made by model version {shortVersion(result.model_version)}.</p>
     </div>
   );
 }

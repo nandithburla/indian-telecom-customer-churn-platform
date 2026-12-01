@@ -26,3 +26,20 @@ describe("format helpers", () => {
     expect(csv).toContain('"say ""hi"""');
   });
 });
+
+describe("plain-language glossary helpers", async () => {
+  const { featureLabel, featureValue, shortVersion } = await import("../utils/glossary.js");
+
+  it("gives features friendly names and units", () => {
+    expect(featureLabel("arpu")).toBe("Monthly spend");
+    expect(featureValue("arpu", 1643.2)).toBe("₹1,643.2");
+    expect(featureValue("days_since_last_recharge", 80)).toBe("80 days");
+    expect(featureValue("has_secondary_sim", 1)).toBe("Yes");
+    expect(featureValue("signal_strength_dbm", null)).toBe("not recorded");
+  });
+
+  it("shortens Git commit versions only", () => {
+    expect(shortVersion("a89d8bcff4351c726904300d2087976ccdb53a1b")).toBe("a89d8bc");
+    expect(shortVersion("2.0.0-local")).toBe("2.0.0-local");
+  });
+});

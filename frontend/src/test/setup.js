@@ -15,3 +15,6 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom does not implement scrolling; the app scrolls to the top on page change.
+window.scrollTo = () => {};

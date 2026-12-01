@@ -38,4 +38,4 @@ export function toCsv(rows) {
   return [columns.join(","), ...rows.map((r) => columns.map((c) => escape(r[c])).join(","))].join("\n");
 }
 
-export const RISK_COLORS = { Low: "#1e9e5a", Medium: "#d98a00", High: "#d63b3b" };
+export const RISK_COLORS = { Low: "#16a34a", Medium: "#d97706", High: "#dc2626" };

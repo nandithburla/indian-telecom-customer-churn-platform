@@ -61,14 +61,14 @@ ML is the core; DevOps makes it reliable, repeatable and observable.
 
 ## 3. Categories and file counts
 
-The repository holds **144 files** (counted with `git ls-files`, including this one). Generated files such as the dataset
+The repository holds **148 files** (counted with `git ls-files`, including this one). Generated files such as the dataset
 CSVs and the trained model files are **not** committed; they are recreated by the pipeline.
 
 | # | Category | Folder | Files | Main languages / tools |
 |---|---|---|---|---|
 | 1 | Machine learning core | `ml/` | 23 | Python, scikit-learn, XGBoost, SHAP, imbalanced-learn |
 | 2 | Backend API | `backend/` | 26 | Python, FastAPI, Pydantic, Prometheus client |
-| 3 | Frontend website | `frontend/` | 26 | React, Vite, Recharts, Nginx |
+| 3 | Frontend website | `frontend/` | 30 | React, Vite, Recharts, Nginx |
 | 4 | Kubernetes and Helm | `helm/`, `k8s/` | 11 | YAML, Helm charts |
 | 5 | AWS infrastructure | `infra/aws/` | 14 | eksctl, IAM JSON, PowerShell |
 | 6 | Monitoring | `monitoring/` | 7 | Prometheus rules, Grafana JSON, Alertmanager |
@@ -82,8 +82,8 @@ CSVs and the trained model files are **not** committed; they are recreated by th
 By file type: 47 Python, 13 React (JSX), 6 JavaScript, 17 YAML, 11 JSON, 6 PowerShell, 16 Markdown,
 14 images, plus Dockerfiles, CSS, HTML and config files.
 
-Tests live inside their areas: `ml/tests/` (26 tests), `backend/tests/` (43 tests),
-`frontend/src/test/` (10 tests) and `scripts/e2e_test.py` (13 end-to-end checks).
+Tests live inside their areas: `ml/tests/` (27 tests), `backend/tests/` (43 tests),
+`frontend/src/test/` (14 tests) and `scripts/e2e_test.py` (13 end-to-end checks).
 
 ---
 
@@ -180,7 +180,7 @@ columns used to build the label are never given to the model (no data leakage = 
 | `training/train.py` | **Main training program** (9 steps) | `compare_candidates()`, `select_best()`, `check_gate()`, `score_customers()`, `main()` | Uses all of the above; writes `models/registry/<version>/` |
 | `training/promote.py` | Controlled promotion to production | `score_model()`, `decide()` (candidate must not be worse than production), `main()`, rollback option | Copies the approved version to `models/` |
 | `tests/test_dataset.py` | 12 tests: columns, ranges, churn rate, label rule, data issues | – | `generate_dataset.py`, `data_prep.py` |
-| `tests/test_components.py` | 9 tests: features, PSI, thresholds, segments, rules | – | Individual ML modules |
+| `tests/test_components.py` | 10 tests: features, PSI, thresholds, segments, rules, no duplicate reminder | – | Individual ML modules |
 | `tests/test_training.py` | 5 tests: full training run, gate, promotion, rollback | – | `train.py`, `promote.py` |
 | `tests/conftest.py` | Shared test setup (small dataset) | fixtures | All ML tests |
 | `requirements.txt` | Exact Python package versions | – | CI and local setup |
@@ -222,22 +222,25 @@ columns used to build the label are never given to the model (no data leakage = 
 | File | Role | Connects to |
 |---|---|---|
 | `src/main.jsx` | Starts React and the page router | `App.jsx` |
-| `src/App.jsx` | Layout: sidebar menu + the 6 pages (loaded only when opened) | All pages |
-| `src/pages/DashboardPage.jsx` | Executive dashboard: totals, risk donut, probability chart, operators, activity | `/api/analytics/overview` |
-| `src/pages/PredictPage.jsx` | Enter or load a customer → prediction | `/api/options`, `/api/predict`, `/api/customers/{id}` |
-| `src/pages/ExplainPage.jsx` | Pick an existing customer → reasons and actions | `/api/customers`, `/api/explain/{id}` |
-| `src/pages/AnalyticsPage.jsx` | 5 tabs: circles, segments, behaviour, revenue, tariff hike | `/api/analytics/*` |
-| `src/pages/BulkPage.jsx` | Upload a CSV, see summary, download results | `/api/predict/bulk` |
-| `src/pages/ModelPage.jsx` | Model comparison, curves, confusion matrix (right/wrong table), importance, drift, history | `/api/model-*`, `/api/drift` |
-| `src/components/CustomerForm.jsx` | The customer input form (fields defined once) | Predict page |
-| `src/components/PredictionResult.jsx` | Shows probability, risk, SHAP chart, actions | Predict + Explain pages |
+| `src/App.jsx` | Layout: grouped sidebar menu (Start / Predict / Understand), phone menu button, the 7 pages (loaded only when opened) | All pages |
+| `src/pages/HomePage.jsx` | **Start here**: what the platform does, live numbers, 4-step how-it-works, one-click examples, glossary | `/api/analytics/overview` |
+| `src/pages/DashboardPage.jsx` | Overview dashboard: plain KPIs, how the numbers fit together, risk donut, chance-of-leaving chart, operators, what happened to customers | `/api/analytics/overview` |
+| `src/pages/PredictPage.jsx` | Check one customer: one-click examples, load by ID, form → prediction (scrolls to the answer) | `/api/options`, `/api/predict`, `/api/customers/{id}` |
+| `src/pages/ExplainPage.jsx` | Explain existing customers: risk filter, list → reasons, actions, real outcome | `/api/customers`, `/api/explain/{id}` |
+| `src/pages/AnalyticsPage.jsx` | Customer insights, 5 tabs (regions, customer groups, warning signs, money at risk, price increase), each with a takeaway | `/api/analytics/*` |
+| `src/pages/BulkPage.jsx` | Score many customers: download a sample CSV, upload, summary, results download | `/api/predict/bulk` |
+| `src/pages/ModelPage.jsx` | How good is the model?: plain summary (leavers caught, correct alerts, right/wrong table, how it was chosen) + collapsible technical details | `/api/model-*`, `/api/drift` |
+| `src/components/CustomerForm.jsx` | Customer form: friendly labels, help text under each field, folding sections | Predict page |
+| `src/components/PredictionResult.jsx` | Verdict in words, key facts, reasons as sentences (SHAP), numbered action cards | Predict + Explain pages |
 | `src/components/charts.jsx` | Reusable charts (bars, donut, SHAP bars, curves) | All pages |
-| `src/components/ui.jsx` | Cards, KPI tiles, badges, loading/error states, tabs | All pages |
+| `src/components/ui.jsx` | Cards, KPI tiles, tooltips (`Info`), page intros, "What this shows" boxes, badges, tabs, collapsible sections, loading/error states | All pages |
 | `src/api/client.js` | **All** calls to the backend in one place | Backend `/api` |
 | `src/hooks/useApi.js` | Loads data and tracks loading / error | Pages |
 | `src/utils/format.js` | Formats %, ₹ lakh/crore, labels, CSV | Everywhere |
+| `src/utils/glossary.js` | **Plain-language dictionary**: every technical term with a short meaning, friendly names and units for all 26 customer details | Tooltips, forms, reasons |
+| `public/samples/*.csv` (2) | Sample files (200 simulated customers each, normal and after a price increase) for the bulk page | Bulk page |
 | `src/styles.css` | Look and layout (colours, cards, mobile rules) | Everywhere |
-| `src/test/app.test.jsx`, `format.test.js`, `setup.js` | 10 tests with a fake API | Pages, helpers |
+| `src/test/app.test.jsx`, `format.test.js`, `setup.js` | 14 tests with a fake API | Pages, helpers |
 | `index.html` | The single HTML page React fills | `main.jsx` |
 | `vite.config.js` | Build tool settings, dev proxy to the backend | – |
 | `package.json`, `package-lock.json` | Package list with exact versions | npm |
@@ -294,8 +297,8 @@ columns used to build the label are never given to the model (no data leakage = 
 
 | Job | What it does |
 |---|---|
-| 1. `backend-and-model` | Generates the datasets, runs 26 ML tests, trains the 18 models with the quality gate, promotes the model, runs 43 API tests |
-| 2. `frontend` | Installs packages, 10 frontend tests, production build |
+| 1. `backend-and-model` | Generates the datasets, runs 27 ML tests, trains the 18 models with the quality gate, promotes the model, runs 43 API tests |
+| 2. `frontend` | Installs packages, 14 frontend tests, production build |
 | 3. `build-and-scan` | Builds both Docker images, **Trivy** (security scanner) report + gate (fails on CRITICAL problems that have a fix) |
 | 4. `deploy` | OIDC login to AWS, push images to **ECR** (image store), `helm upgrade --atomic` (auto-undo on failure), checks the live model version |
 
@@ -445,7 +448,7 @@ monitoring/ ──► Prometheus rules + Grafana dashboards (installed with helm
 | Revenue at risk | ₹1.51 crore (12-month expected) |
 | Tariff-hike drift | PSI 4.8 = significant; churn 18.3% → 23.3% |
 | API endpoints | 22 + `/metrics` |
-| Tests | 26 ML + 43 API + 10 frontend + 13 end-to-end |
+| Tests | 27 ML + 43 API + 14 frontend + 13 end-to-end |
 | Alert rules / dashboards | 8 / 3 |
 | Load test on EKS | 8,216 requests, 0 failed, backend 2 → 3 pods |
 
@@ -518,7 +521,8 @@ monitoring/ ──► Prometheus rules + Grafana dashboards (installed with helm
 2. **Data:** simulated, 20,000 customers, churn rule, data-quality issues added on purpose.
 3. **ML:** 18 models, PR-AUC, no leakage, quality gate, why Logistic Regression won.
 4. **Explainability and business:** SHAP reasons, K-Means segments, revenue at risk, actions.
-5. **Live demo:** dashboard → predict SIM-007178 (91% High) → reasons and actions → tariff-hike drift.
+5. **Live demo:** Start here → "Try a high-risk customer" (SIM-007178, 91% High) → reasons and actions →
+   Customer insights → Price-increase scenario → How good is the model?
 6. **DevOps:** Docker → GitHub Actions (tests, gate, Trivy) → ECR → Helm → EKS, HPA 2 → 3.
 7. **Monitoring:** Grafana dashboards, alert rules, drift alert.
 8. **Honesty:** simulated data, segments overlap, recommendations not measured, single node.

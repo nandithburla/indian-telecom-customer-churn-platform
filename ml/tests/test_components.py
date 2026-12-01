@@ -75,3 +75,13 @@ def test_low_risk_without_factors_gets_no_special_action():
               "activity_ratio": 1.0, "recharge_amount_change_pct": 0, "has_secondary_sim": 0}
     actions = business.recommend(values, [], "Low", 200)
     assert len(actions) == 1 and actions[0]["priority"] == "Low"
+
+
+# A late AND long-overdue customer gets the specific reminder-with-offer, not also the plain reminder.
+def test_plain_reminder_is_dropped_when_offer_reminder_is_given():
+    values = {"network_issue_score": 0, "call_drop_rate_pct": 1, "complaints_last_90d": 0,
+              "recharge_delay_ratio": 3.0, "days_since_last_recharge": 80, "usage_change_pct": 0,
+              "activity_ratio": 1.0, "recharge_amount_change_pct": 0, "has_secondary_sim": 0}
+    actions = [a["action"] for a in business.recommend(values, [], "High", 300)]
+    assert "Send a recharge reminder with a suitable plan offer" in actions
+    assert "Send a recharge reminder" not in actions

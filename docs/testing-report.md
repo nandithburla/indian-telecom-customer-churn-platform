@@ -17,15 +17,15 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 
 | Suite | Tests | Result |
 |---|---|---|
-| ML (`ml/tests`) | 26 | ✅ 26 passed |
+| ML (`ml/tests`) | 27 | ✅ 27 passed |
 | Backend API (`backend/tests`) | 43 | ✅ 43 passed |
-| Frontend (Vitest + Testing Library) | 10 | ✅ 10 passed |
+| Frontend (Vitest + Testing Library) | 14 | ✅ 14 passed |
 | End-to-end, Docker Compose | 13 checks | ✅ 13/13 |
 | End-to-end, Kubernetes (Helm) | 13 checks | ✅ 13/13 |
 | End-to-end, **AWS EKS** (public load balancer) | 13 checks | ✅ 13/13 |
 | CI job 1 simulated in a fresh clone | – | ✅ passed in 74 s |
 
-## ML tests (26)
+## ML tests (27)
 
 | Area | What is checked |
 |---|---|
@@ -55,12 +55,15 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 | Bulk CSV | JSON and CSV download; bulk equals single prediction; wrong file type 415; missing columns 422; empty file 422; unknown category 422; too many rows 413 |
 | Monitoring | Live drift is stable for normal customers and significant after tariff-hike data; scoring the same customer 30 times adds it to the drift window only once; drift check on a file; outcome evaluation and its Prometheus metric; outcomes without labels → 422; `/metrics` contains app and ML metrics |
 
-## Frontend tests (10)
+## Frontend tests (14)
 
-Navigation shows all six sections; dashboard KPIs rendered from the API; error state with retry;
-prediction form submits and shows probability, risk, recommendations and the SHAP note;
-API validation errors shown; bulk upload shows results and the download button;
-formatting helpers (percentages, lakh/crore, labels, CSV escaping).
+Navigation shows all seven pages and a shortened model version; the start page shows live numbers and the glossary;
+dashboard KPIs, "What this shows" takeaways and tooltips rendered from the API; error state with retry;
+prediction form submits and shows the verdict in words, friendly reasons, recommendations and the SHAP note;
+one-click example customer; API validation errors shown; bulk upload shows friendly reasons and the download button
+(and no developer command); formatting and glossary helpers (percentages, lakh/crore, labels, units, CSV escaping).
+Checked by hand in the browser (1 December 2026): all pages at desktop and phone width, no horizontal overflow,
+sample CSV (200 customers) scored through the real API.
 
 ## End-to-end checks (13, through Nginx like a browser)
 
