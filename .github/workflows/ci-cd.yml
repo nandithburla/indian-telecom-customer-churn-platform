@@ -235,6 +235,14 @@ jobs:
       - name: Load images
         run: docker load -i images.tar
 
+      # Prints WHO GitHub says this job is (the OIDC claims AWS checks in the role's trust
+      # policy), so a refused login can be diagnosed. Only the claims are printed, never the token.
+      - name: Show OIDC identity claims
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "$TOKEN" | python3 -c "import sys, json, base64; p = sys.stdin.read().split('.')[1]; c = json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4))); print(json.dumps({k: c.get(k) for k in ('sub', 'aud', 'repository', 'ref', 'event_name')}, indent=2))"
+
       # Logs in to AWS by assuming an IAM role (OIDC). The role ARN is a GitHub secret.
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
