@@ -37,7 +37,7 @@ export default function HomePage() {
     <div className="page home">
       <section className="hero">
         <div className="hero-text">
-          <span className="hero-kicker">Machine learning for telecom retention</span>
+          <span className="hero-kicker">Machine learning for telecom retention live demo </span>
           <h2>Know which customers will leave, before they do.</h2>
           <p>
             Every month, prepaid customers quietly stop recharging or switch to another operator. This platform
