@@ -152,6 +152,11 @@ commit `f003c69` (includes the drift fix `022304c`). After this succeeded, deplo
 | Drift after the load test | All 3 pods: 1,000 customers, **stable**, max PSI 0.025–0.029; `ChurnFeatureDriftSignificant` not firing (before the fix: significant, PSI 9.12) | ✅ |
 | Node health | Ready; no memory, disk or PID pressure | ✅ |
 
+**First automatic deploy (push, no manual step):** commit `a89d8bc`, run #16 green (deploy job 1 m 23 s).
+Both images tagged `a89d8bc…` in ECR, Helm revision 3 `deployed` (revision 2 `superseded`), backend 2/2 and
+frontend 1/1 on the new images, `/api/model-info` reports `a89d8bc…`, frontend 200. Before it, push run #15
+(`15c5510`, variable not yet set) passed with the deploy job **skipped** and the cluster unchanged.
+
 ## Security scans (Trivy 0.70.0, CI settings)
 
 | Image | Gate (CRITICAL with fix) | Report (HIGH+CRITICAL) |
