@@ -54,6 +54,15 @@ $p = kubectl --context docker-desktop -n monitoring get secret monitoring-grafan
 [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))
 ```
 
+**On AWS EKS:** one command opens all three through a private tunnel and copies the Grafana password to the clipboard:
+
+```powershell
+powershell -File infra/aws/open-monitoring.ps1
+```
+
+Grafana http://localhost:3000, Prometheus http://localhost:9090, Alertmanager http://localhost:9093. They have no
+public address on purpose.
+
 ## The three dashboards
 
 Generated from code by `monitoring/grafana/build_dashboards.py` (edit the panel list, run the

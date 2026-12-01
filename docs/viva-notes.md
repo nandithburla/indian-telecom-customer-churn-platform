@@ -109,7 +109,7 @@ Short, simple answers to likely questions, grouped by topic.
 | What alerts? | API down, high error rate, slow responses, crash-looping pods, HPA at max, significant drift, measured performance drop and high-risk spike. None fires on a healthy, idle system. |
 | Counter vs gauge vs histogram? | A counter only goes up (requests). A gauge goes up and down (PSI, model info). A histogram groups values into buckets (latency, probabilities). |
 
-## 9. AWS (planned demo)
+## 9. AWS (deployed on EKS)
 
 | Question | Answer |
 |---|---|
@@ -118,8 +118,10 @@ Short, simple answers to likely questions, grouped by topic.
 | Why a self-managed node group right now? | A managed node group needed two read permissions the admin policy did not have yet. Instead of widening the policy myself, I used a self-managed group (an Auto Scaling group, min = max = 1) that the policy already allowed, and added the two permissions to the policy file for the owner to apply. |
 | How did you prove the other project is safe? | The admin policy has explicit Deny statements for its clusters, VPC, NAT gateway, instances, load balancer, target group, registries, roles and tagged node resources. I checked it: describing `mandi-eks` returns "explicit deny". |
 | What did the EKS test show? | 13/13 end-to-end checks through the AWS load balancer, the HPA went 2 → 3 under load with 8,511 requests and 0 failures, all Prometheus targets up, and the drift alert fired after the tariff-hike upload. |
-| Cost? | About $2 for an 8-hour demo day; about $160/month if left running. So it's created on the day and deleted the same day (cleanup in `docs/eks-setup.md`). |
-| Is it deployed now? | Not yet. It needs valid AWS credentials and budget approval; everything else is prepared. |
+| Cost? | About $2 for an 8-hour demo day; about $175/month if left running. So it is deleted after the demo (cleanup in `infra/aws/README.md`). |
+| Is it deployed now? | Yes, since 1 December 2026, in its own AWS account in eu-north-1. |
+| Why is the app's address so long? | A Kubernetes `LoadBalancer` Service makes AWS create a load balancer, and AWS gives it a random name under `elb.amazonaws.com`. It cannot be renamed. A short name needs a domain with a CNAME record pointing to it; with a domain, HTTPS can be added using a free AWS Certificate Manager certificate. |
+| Why are Grafana and Prometheus not public? | They show internal details and have an admin login, and a second load balancer costs extra. They are opened through a private `kubectl port-forward` tunnel (`infra/aws/open-monitoring.ps1`), so only someone with the project's AWS access can see them. |
 
 ## 10. Limitations and future work
 

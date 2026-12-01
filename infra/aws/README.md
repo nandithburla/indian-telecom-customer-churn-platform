@@ -30,6 +30,7 @@ protected) are **not committed**, because this repository is public. They live i
 | `eksctl-cluster.yaml` | Cluster definition (phase 1, managed node group) |
 | `eksctl-nodegroup-interim.yaml` | Self-managed node group used **now** (same size) until policy v3 is applied |
 | `install-monitoring.ps1` | metrics-server + Prometheus/Grafana/Alertmanager on the cluster |
+| `open-monitoring.ps1` | Opens Grafana, Prometheus and Alertmanager through a private tunnel (not public on purpose) |
 | `deploy-from-workstation.ps1` | Same steps as the CI deploy job: push to ECR, `helm upgrade --atomic`, verify model version |
 | `check-account.ps1` | Safety check: stops unless the `telecom-churn` profile is the project account and user |
 | `fill-policies.ps1` | Writes ready-to-paste policies with the real IDs into `local/` (git-ignored) |
@@ -122,6 +123,20 @@ never scales the cluster, changes replicas or creates AWS resources.
 4. **Optional, after step 1:** move to the managed node group (short downtime, because the quota allows one node):
    `eksctl delete nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --approve --profile telecom-churn`, then
    `eksctl create nodegroup -f infra/aws/eksctl-cluster.yaml --profile telecom-churn`.
+
+### Opening the app, Grafana and Prometheus
+
+- **App:** the address AWS gave the load balancer (`kubectl -n churn-platform get svc frontend`). AWS always names it
+  `<random id>.eu-north-1.elb.amazonaws.com`, and it cannot be renamed. A short name needs a domain name with a
+  CNAME record pointing to that address (see "Custom domain" below).
+- **Grafana / Prometheus / Alertmanager:** `powershell -File infra/aws/open-monitoring.ps1`. They are kept private
+  (no load balancer), so only someone with the project's AWS access can open them. The script opens
+  http://localhost:3000 (Grafana, user `admin`, the password is copied to the clipboard), http://localhost:9090
+  (Prometheus) and http://localhost:9093 (Alertmanager).
+
+**Custom domain (optional):** register a domain, add a `CNAME` record such as `churn.<your-domain>` → the load
+balancer address, then wait for DNS. For HTTPS, request a free AWS Certificate Manager certificate for that name
+and add it to the frontend Service (annotation `service.beta.kubernetes.io/aws-load-balancer-ssl-cert`).
 
 **Stop all costs** (after the demo): `helm uninstall churn -n churn-platform` (removes the load balancer), then
 `eksctl delete cluster --name telecom-churn-eks --region eu-north-1 --profile telecom-churn`.
