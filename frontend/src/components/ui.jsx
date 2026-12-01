@@ -46,10 +46,9 @@ export function Term({ name, children }) {
 }
 
 // Short introduction at the top of a page: what it is for and how to use it.
-export function PageIntro({ icon, children, steps }) {
+export function PageIntro({ children, steps }) {
   return (
     <div className="page-intro">
-      {icon && <span className="page-intro-icon" aria-hidden="true">{icon}</span>}
       <div>
         <p>{children}</p>
         {steps && (
@@ -72,11 +71,10 @@ export function Insight({ children, tone = "info" }) {
   );
 }
 
-export function Kpi({ label, value, hint, tone, info, icon }) {
+export function Kpi({ label, value, hint, tone, info }) {
   return (
     <div className={`kpi ${tone ? `kpi-${tone}` : ""}`}>
       <span className="kpi-label">
-        {icon && <span className="kpi-icon" aria-hidden="true">{icon}</span>}
         {label}{info && <Info term={info} />}
       </span>
       <strong className="kpi-value">{value}</strong>
@@ -113,8 +111,8 @@ export function ErrorState({ message, onRetry }) {
   );
 }
 
-export function Empty({ text, icon = "👆" }) {
-  return <div className="state state-empty"><span aria-hidden="true">{icon}</span>{text}</div>;
+export function Empty({ text }) {
+  return <div className="state state-empty">{text}</div>;
 }
 
 // Wraps a data-loading block: shows loading, error or the content.
@@ -131,7 +129,7 @@ export function Tabs({ tabs, active, onChange }) {
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={active === t.id}
           className={`tab ${active === t.id ? "tab-active" : ""}`} onClick={() => onChange(t.id)}>
-          {t.icon && <span aria-hidden="true">{t.icon} </span>}{t.label}
+          {t.label}
         </button>
       ))}
     </div>

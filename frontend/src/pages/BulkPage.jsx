@@ -47,7 +47,7 @@ export default function BulkPage() {
   const s = data?.summary;
   return (
     <div className="page">
-      <PageIntro icon="💡" steps={["Download a sample file (or use your own)", "Upload it", "Read the summary and download the results"]}>
+      <PageIntro steps={["Download a sample file (or use your own)", "Upload it", "Read the summary and download the results"]}>
         Useful when the retention team wants a risk list for a whole region or campaign. The file must have the same 23
         columns as the sample files; the customer ID column is optional.
       </PageIntro>
@@ -57,7 +57,7 @@ export default function BulkPage() {
           <div className="sample-list">
             {SAMPLES.map((x) => (
               <a key={x.file} className="sample" href={x.file} download>
-                <span aria-hidden="true">⬇️</span>
+                <span className="sample-tag">CSV</span>
                 <div><strong>{x.title}</strong><span>{x.text}</span></div>
               </a>
             ))}
@@ -67,7 +67,7 @@ export default function BulkPage() {
           <form className="upload-form" onSubmit={upload}>
             <label className="file-drop">
               <input type="file" accept=".csv,text/csv" aria-label="CSV file" onChange={(e) => setFile(e.target.files[0] || null)} />
-              <span>{file ? `📄 ${file.name}` : "Click to choose a CSV file"}</span>
+              <span>{file ? `Selected: ${file.name}` : "Click to choose a CSV file"}</span>
             </label>
             <button className="btn btn-primary" type="submit" disabled={!file || state.loading}>
               {state.loading ? "Scoring…" : "Predict churn"}
@@ -80,17 +80,17 @@ export default function BulkPage() {
 
       {state.loading && <Loading text="Scoring customers…" />}
       {state.error && <ErrorState message={state.error} />}
-      {!data && !state.loading && !state.error && <Empty text="Upload a CSV file to see the results here." icon="📁" />}
+      {!data && !state.loading && !state.error && <Empty text="Upload a CSV file to see the results here." />}
 
       {data && (
         <>
           <h2 className="result-title">3. Results</h2>
           <div className="kpi-row">
-            <Kpi icon="👥" label="Customers scored" value={num(s.rows)} />
-            <Kpi icon="⚠️" label="Flagged as likely to leave" value={num(s.predicted_churners)} hint={pct(s.predicted_churners / s.rows)} info="threshold" />
-            <Kpi icon="🔴" label="High risk" value={num(s.risk_distribution.High)} tone="danger" info="riskLevel" />
-            <Kpi icon="💰" label="Revenue at risk" value={rupees(s.revenue_at_risk_total)} tone="warning" info="revenueAtRisk" />
-            <Kpi icon="📈" label="Average chance of leaving" value={pct(s.avg_churn_probability)} info="probability" />
+            <Kpi label="Customers scored" value={num(s.rows)} />
+            <Kpi label="Flagged as likely to leave" value={num(s.predicted_churners)} hint={pct(s.predicted_churners / s.rows)} info="threshold" />
+            <Kpi label="High risk" value={num(s.risk_distribution.High)} tone="danger" info="riskLevel" />
+            <Kpi label="Revenue at risk" value={rupees(s.revenue_at_risk_total)} tone="warning" info="revenueAtRisk" />
+            <Kpi label="Average chance of leaving" value={pct(s.avg_churn_probability)} info="probability" />
           </div>
           <div className="grid-2">
             <Card title="Risk levels in this file">

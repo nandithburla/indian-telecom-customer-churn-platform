@@ -10,11 +10,11 @@ import { PLAN_TYPE_NAMES, featureLabel } from "../utils/glossary.js";
 import { RISK_COLORS, num, pct, rupees } from "../utils/format.js";
 
 const TABS = [
-  { id: "geo", icon: "🗺️", label: "Regions" },
-  { id: "segments", icon: "👥", label: "Customer groups" },
-  { id: "behaviour", icon: "📉", label: "Warning signs" },
-  { id: "revenue", icon: "💰", label: "Money at risk" },
-  { id: "tariff", icon: "📈", label: "Price-increase scenario" },
+  { id: "geo", label: "Regions" },
+  { id: "segments", label: "Customer groups" },
+  { id: "behaviour", label: "Warning signs" },
+  { id: "revenue", label: "Money at risk" },
+  { id: "tariff", label: "Price-increase scenario" },
 ];
 
 // Plain description of each K-Means group (names come from the backend).
@@ -127,10 +127,10 @@ function BehaviourTab() {
         <>
           <Insight>Each chart shows how the churn rate changes with one behaviour. Bars that rise to the right are
             warning signs: for example, the longer since the last recharge, the more customers leave.</Insight>
-          <h3 className="section-title">💳 Recharges</h3><div className="grid-3">{panels(d.recharge)}</div>
-          <h3 className="section-title">📱 Usage</h3><div className="grid-3">{panels(d.usage)}</div>
-          <h3 className="section-title">📶 Network quality</h3><div className="grid-3">{panels(d.network)}</div>
-          <h3 className="section-title">☎️ Complaints and customer care</h3><div className="grid-3">{panels(d.complaints)}</div>
+          <h3 className="section-title">Recharges</h3><div className="grid-3">{panels(d.recharge)}</div>
+          <h3 className="section-title">Usage</h3><div className="grid-3">{panels(d.usage)}</div>
+          <h3 className="section-title">Network quality</h3><div className="grid-3">{panels(d.network)}</div>
+          <h3 className="section-title">Complaints and customer care</h3><div className="grid-3">{panels(d.complaints)}</div>
           <Card title="By plan type"><GroupTable rows={d.plan_types} keyName="plan_type" title="Plan type" /></Card>
         </>
       )}
@@ -231,7 +231,7 @@ export default function AnalyticsPage() {
   const [tab, setTab] = useState("geo");
   return (
     <div className="page">
-      <PageIntro icon="💡">
+      <PageIntro>
         Patterns across all 20,000 customers. Pick a topic below; every chart starts with a one-line takeaway.
       </PageIntro>
       <Tabs tabs={TABS} active={tab} onChange={setTab} />

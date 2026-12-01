@@ -8,19 +8,19 @@ import { GLOSSARY } from "../utils/glossary.js";
 import { num, pct, rupees } from "../utils/format.js";
 
 const STEPS = [
-  { icon: "🗂️", title: "1. Customer data", text: "20,000 simulated Indian prepaid customers with 23 details each: recharges, usage, network quality, complaints." },
-  { icon: "🧠", title: "2. Learn from the past", text: "18 machine-learning models are trained and compared; the best one is chosen and tested on customers it has never seen." },
-  { icon: "🔮", title: "3. Predict and explain", text: "For each customer: the chance of leaving in the next 60 days, the risk level, and the reasons behind it." },
-  { icon: "🤝", title: "4. Act and monitor", text: "Suggested retention actions, money at risk, and an alarm when customer behaviour starts to change." },
+  { title: "Customer data", text: "20,000 simulated Indian prepaid customers with 23 details each: recharges, usage, network quality, complaints." },
+  { title: "Learn from the past", text: "18 machine-learning models are trained and compared; the best one is chosen and tested on customers it has never seen." },
+  { title: "Predict and explain", text: "For each customer: the chance of leaving in the next 60 days, the risk level, and the reasons behind it." },
+  { title: "Act and monitor", text: "Suggested retention actions, money at risk, and an alarm when customer behaviour starts to change." },
 ];
 
 const PAGES = [
-  { to: "/dashboard", icon: "📊", title: "Overview dashboard", text: "How many customers left, how many may leave, and the money at stake." },
-  { to: "/predict", icon: "🔮", title: "Check one customer", text: "Type in a customer (or pick an example) and get a prediction with reasons and actions." },
-  { to: "/explain", icon: "🔍", title: "Explain existing customers", text: "Browse the riskiest customers and see why each one may leave." },
-  { to: "/bulk", icon: "📁", title: "Score many customers", text: "Upload a spreadsheet and score thousands of customers at once." },
-  { to: "/analytics", icon: "🗺️", title: "Customer insights", text: "Regions, customer groups, behaviour patterns and a price-increase scenario." },
-  { to: "/model", icon: "🧠", title: "How good is the model?", text: "How well the model performs, explained simply, with full details for experts." },
+  { to: "/dashboard", title: "Overview dashboard", text: "How many customers left, how many may leave, and the money at stake." },
+  { to: "/predict", title: "Check one customer", text: "Type in a customer (or pick an example) and get a prediction with reasons and actions." },
+  { to: "/explain", title: "Explain existing customers", text: "Browse the riskiest customers and see why each one may leave." },
+  { to: "/bulk", title: "Score many customers", text: "Upload a spreadsheet and score thousands of customers at once." },
+  { to: "/analytics", title: "Customer insights", text: "Regions, customer groups, behaviour patterns and a price-increase scenario." },
+  { to: "/model", title: "How good is the model?", text: "How well the model performs, explained simply, with full details for experts." },
 ];
 
 const STACK = ["Python", "scikit-learn", "XGBoost", "SHAP", "FastAPI", "React", "Docker", "Kubernetes", "Helm",
@@ -64,9 +64,9 @@ export default function HomePage() {
       <section>
         <h2 className="section-heading">How it works</h2>
         <div className="steps">
-          {STEPS.map((s) => (
+          {STEPS.map((s, i) => (
             <div className="step" key={s.title}>
-              <span className="step-icon" aria-hidden="true">{s.icon}</span>
+              <span className="step-num" aria-hidden="true">{i + 1}</span>
               <h3>{s.title}</h3>
               <p>{s.text}</p>
             </div>
@@ -78,15 +78,15 @@ export default function HomePage() {
         <h2 className="section-heading">Try it in one click</h2>
         <div className="examples">
           <Link className="example example-high" to="/predict?id=SIM-007178">
-            <strong>🔴 A customer about to leave</strong>
+            <span className="example-tag tag-high">High risk example</span><strong>A customer about to leave</strong>
             <span>80 days without a recharge, inactive on 14 of the last 30 days, high monthly spend.</span>
           </Link>
           <Link className="example example-medium" to="/predict?example=network">
-            <strong>🟠 A customer with network problems</strong>
+            <span className="example-tag tag-medium">Network example</span><strong>A customer with network problems</strong>
             <span>Frequent call drops, weak signal, slow internet and two complaints.</span>
           </Link>
           <Link className="example example-low" to="/predict?example=loyal">
-            <strong>🟢 A loyal customer</strong>
+            <span className="example-tag tag-low">Low risk example</span><strong>A loyal customer</strong>
             <span>Five years with the operator, recharges on time, growing usage.</span>
           </Link>
         </div>
@@ -97,7 +97,6 @@ export default function HomePage() {
         <div className="page-cards">
           {PAGES.map((p) => (
             <Link className="page-card" to={p.to} key={p.to}>
-              <span className="page-card-icon" aria-hidden="true">{p.icon}</span>
               <div><strong>{p.title}</strong><span>{p.text}</span></div>
             </Link>
           ))}

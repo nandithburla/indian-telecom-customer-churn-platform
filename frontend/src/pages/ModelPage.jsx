@@ -77,7 +77,7 @@ export default function ModelPage() {
 
   return (
     <div className="page">
-      <PageIntro icon="💡">
+      <PageIntro>
         The model was tested on customers it had never seen, so these numbers show how it would behave on new
         customers. Simple explanation first; full technical detail for evaluators at the bottom.
       </PageIntro>
@@ -96,13 +96,13 @@ export default function ModelPage() {
           return (
             <>
               <div className="kpi-row">
-                <Kpi icon="🎯" label="Leavers caught" value={`${Math.round(t.recall * 100)} of 100`} tone="good" info="recall"
+                <Kpi label="Leavers caught" value={`${Math.round(t.recall * 100)} of 100`} tone="good" info="recall"
                   hint="out of every 100 customers who really left" />
-                <Kpi icon="📣" label="Alerts that are right" value={`${Math.round(t.precision * 10)} of 10`} info="precision"
+                <Kpi label="Alerts that are right" value={`${Math.round(t.precision * 10)} of 10`} info="precision"
                   hint="flagged customers who really left" />
-                <Kpi icon="📈" label="Better than guessing" value={`${(t.pr_auc / baseRate).toFixed(1)}×`} info="prAuc"
+                <Kpi label="Better than guessing" value={`${(t.pr_auc / baseRate).toFixed(1)}×`} info="prAuc"
                   hint={`PR-AUC ${t.pr_auc} vs ${baseRate.toFixed(2)} by chance`} />
-                <Kpi icon="✅" label="Quality check" info="qualityGate" hint="must beat fixed minimums on unseen customers"
+                <Kpi label="Quality check" info="qualityGate" hint="must beat fixed minimums on unseen customers"
                   value={info.data ? (info.data.quality_gate.passed ? "Passed" : "Failed") : "–"}
                   tone={info.data?.quality_gate.passed ? "good" : "danger"} />
               </div>
@@ -128,7 +128,7 @@ export default function ModelPage() {
                     const chosen = fam === m.selected.algorithm;
                     return (
                       <div className={`family ${chosen ? "family-chosen" : ""}`} key={fam}>
-                        {chosen && <span className="chosen-tag">✔ Chosen</span>}
+                        {chosen && <span className="chosen-tag">Chosen</span>}
                         <h3>{FAMILY[fam].name}<Info term={FAMILY[fam].term} /></h3>
                         <p className="muted small">{count} versions tried · best PR-AUC {top.validation.pr_auc}</p>
                       </div>
@@ -147,7 +147,7 @@ export default function ModelPage() {
                   60% of High-risk customers really leave.</p>
               </Card>
 
-              <Collapsible title="🔬 Technical details for evaluators" subtitle="(all candidates, curves, thresholds, monitoring, history)">
+              <Collapsible title="Technical details for evaluators" subtitle="(all candidates, curves, thresholds, monitoring, history)">
                 <div className="page">
                   <Async state={info}>
                     {(i) => (
@@ -173,7 +173,7 @@ export default function ModelPage() {
                           const chosen = c.model === m.selected.algorithm && c.imbalance === m.selected.imbalance_strategy
                             && Object.entries(c.params).every(([k, v]) => m.hyperparameters[k] === v);
                           return (
-                            <tr key={idx} className={chosen ? "selected" : ""}><td>{label(c.model)}{chosen && " ✔"}</td><td>{c.imbalance}</td><td>{c.params_label}</td>
+                            <tr key={idx} className={chosen ? "selected" : ""}><td>{label(c.model)}{chosen && " (chosen)"}</td><td>{c.imbalance}</td><td>{c.params_label}</td>
                               <td>{c.validation.pr_auc}</td><td>{c.validation.roc_auc}</td><td>{c.validation.f1}</td>
                               <td>{c.validation.recall}</td><td>{c.validation.precision}</td><td>{c.validation.brier}</td></tr>
                           );

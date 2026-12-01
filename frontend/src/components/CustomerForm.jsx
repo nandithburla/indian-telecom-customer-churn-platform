@@ -5,15 +5,15 @@ import { FEATURES, PLAN_TYPE_NAMES } from "../utils/glossary.js";
 
 // [model column, step for the number box]
 export const FIELD_GROUPS = [
-  { title: "Spending and recharges", icon: "💳", fields: [
+  { title: "Spending and recharges", fields: [
     ["arpu", 1], ["avg_recharge_amount", 1], ["recharge_frequency_per_month", 0.1], ["days_since_last_recharge", 1],
     ["recharge_amount_change_pct", 1], ["recharge_frequency_change_pct", 1], ["tariff_hike_exposure_pct", 0.5],
   ] },
-  { title: "How much the SIM is used", icon: "📱", fields: [
+  { title: "How much the SIM is used", fields: [
     ["data_usage_gb_per_month", 0.1], ["call_minutes_per_month", 1], ["sms_per_month", 1], ["usage_change_pct", 1],
     ["days_since_last_usage", 1], ["inactive_days_last_30", 1],
   ] },
-  { title: "Network quality and customer care", icon: "📶", fields: [
+  { title: "Network quality and customer care", fields: [
     ["call_drop_rate_pct", 0.1], ["signal_strength_dbm", 1], ["internet_speed_mbps", 0.1],
     ["complaints_last_90d", 1], ["customer_service_calls_90d", 1],
   ] },
@@ -55,7 +55,7 @@ export default function CustomerForm({ customer, options, onChange, onSubmit, bu
   return (
     <form className="customer-form" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <fieldset className="form-section form-section-open">
-        <legend><span aria-hidden="true">👤</span> About the customer</legend>
+        <legend>About the customer</legend>
         <div className="field-grid">
           {selects.map(([name, values, show]) => (
             <label className="field" key={name}>
@@ -80,7 +80,7 @@ export default function CustomerForm({ customer, options, onChange, onSubmit, bu
       {FIELD_GROUPS.map((group) => (
         <details className="form-section" key={group.title}>
           <summary>
-            <span><span aria-hidden="true">{group.icon}</span> {group.title}</span>
+            <span>{group.title}</span>
             <span className="muted small">{group.fields.length} details · click to view or change</span>
           </summary>
           <div className="field-grid">

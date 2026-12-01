@@ -8,7 +8,7 @@ import { Async, Card, ErrorState, Info, Loading, PageIntro, RiskBadge } from "..
 import { useApi } from "../hooks/useApi.js";
 import { pct, rupees } from "../utils/format.js";
 
-const FILTERS = [["High", "🔴 High risk"], ["Medium", "🟠 Medium risk"], ["Low", "🟢 Low risk"], ["", "All customers"]];
+const FILTERS = [["High", "High risk"], ["Medium", "Medium risk"], ["Low", "Low risk"], ["", "All customers"]];
 
 export default function ExplainPage() {
   const [risk, setRisk] = useState("High");
@@ -31,7 +31,7 @@ export default function ExplainPage() {
 
   return (
     <div className="page">
-      <PageIntro icon="💡" steps={["Choose a risk level", "Click a customer", "Read the reasons and suggested actions"]}>
+      <PageIntro steps={["Choose a risk level", "Click a customer", "Read the reasons and suggested actions"]}>
         These are customers from the (simulated) customer base, sorted so the ones with the most money at risk come first.
         Because their real outcome is known, you can also check whether the model was right.
       </PageIntro>
@@ -41,7 +41,7 @@ export default function ExplainPage() {
           <div className="segmented" role="group" aria-label="Risk filter">
             {FILTERS.map(([value, text]) => (
               <button key={text} type="button" className={risk === value ? "active" : ""}
-                onClick={() => { setRisk(value); setPage(0); }}>{text}</button>
+                onClick={() => { setRisk(value); setPage(0); }}>{value && <span className={`dot dot-${value.toLowerCase()}`} />}{text}</button>
             ))}
           </div>
         }>

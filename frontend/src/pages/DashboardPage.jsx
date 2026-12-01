@@ -23,12 +23,12 @@ export default function DashboardPage() {
         return (
           <div className="page">
             <div className="kpi-row">
-              <Kpi icon="👥" label="Customers" value={num(o.total_customers)} hint="simulated prepaid customers" info="simulated" />
-              <Kpi icon="🚪" label="Actually left" value={num(o.churned_customers)} hint={`${pct(o.churn_rate)} churn rate (history)`} info="churn" />
-              <Kpi icon="⚠️" label="Flagged as likely to leave" value={num(o.predicted_churners)} hint="model's warning list" info="threshold" />
-              <Kpi icon="🔴" label="High-risk customers" value={num(high)} tone="danger" hint={`${pct(high / o.total_customers)} of all customers`} info="riskLevel" />
-              <Kpi icon="💰" label="Revenue at risk" value={rupees(o.revenue_at_risk_total)} tone="warning" hint="expected loss over 12 months" info="revenueAtRisk" />
-              <Kpi icon="🎯" label="Model catches" value={recall ? pct(recall, 0) : "–"} tone="good"
+              <Kpi label="Customers" value={num(o.total_customers)} hint="simulated prepaid customers" info="simulated" />
+              <Kpi label="Actually left" value={num(o.churned_customers)} hint={`${pct(o.churn_rate)} churn rate (history)`} info="churn" />
+              <Kpi label="Flagged as likely to leave" value={num(o.predicted_churners)} hint="model's warning list" info="threshold" />
+              <Kpi label="High-risk customers" value={num(high)} tone="danger" hint={`${pct(high / o.total_customers)} of all customers`} info="riskLevel" />
+              <Kpi label="Revenue at risk" value={rupees(o.revenue_at_risk_total)} tone="warning" hint="expected loss over 12 months" info="revenueAtRisk" />
+              <Kpi label="Model catches" value={recall ? pct(recall, 0) : "–"} tone="good"
                 hint={<Link to="/model">of real leavers · how good is it? →</Link>} info="recall" />
             </div>
 

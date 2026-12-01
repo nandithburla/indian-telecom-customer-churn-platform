@@ -16,21 +16,21 @@ const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage.jsx"));
 const BulkPage = lazy(() => import("./pages/BulkPage.jsx"));
 const ModelPage = lazy(() => import("./pages/ModelPage.jsx"));
 
-// Every page: menu group, icon, menu label, page title and a one-line subtitle.
+// Every page: menu group, menu label, page title and a one-line subtitle.
 export const SECTIONS = [
-  { path: "/", group: "Start", icon: "🏠", label: "Start here", title: "Customer churn prediction & retention",
+  { path: "/", group: "Start", label: "Start here", title: "Customer churn prediction & retention",
     subtitle: "Find prepaid customers who are about to leave, understand why, and keep them.", element: <HomePage /> },
-  { path: "/dashboard", group: "Start", icon: "📊", label: "Overview dashboard", title: "Overview dashboard",
+  { path: "/dashboard", group: "Start", label: "Overview dashboard", title: "Overview dashboard",
     subtitle: "The whole customer base at a glance: who left, who may leave, and how much money is at stake.", element: <DashboardPage /> },
-  { path: "/predict", group: "Predict", icon: "🔮", label: "Check one customer", title: "Check one customer",
+  { path: "/predict", group: "Predict", label: "Check one customer", title: "Check one customer",
     subtitle: "Enter a customer's details (or pick an example) to see their chance of leaving, why, and what to do.", element: <PredictPage /> },
-  { path: "/explain", group: "Predict", icon: "🔍", label: "Explain existing customers", title: "Explain existing customers",
+  { path: "/explain", group: "Predict", label: "Explain existing customers", title: "Explain existing customers",
     subtitle: "Pick any customer from the customer base to see the reasons behind their risk.", element: <ExplainPage /> },
-  { path: "/bulk", group: "Predict", icon: "📁", label: "Score many customers", title: "Score many customers at once",
+  { path: "/bulk", group: "Predict", label: "Score many customers", title: "Score many customers at once",
     subtitle: "Upload a spreadsheet (CSV file) and get the risk of every customer in it.", element: <BulkPage /> },
-  { path: "/analytics", group: "Understand", icon: "🗺️", label: "Customer insights", title: "Customer insights",
+  { path: "/analytics", group: "Understand", label: "Customer insights", title: "Customer insights",
     subtitle: "Where churn is highest, which customer groups leave most, and what a price increase would do.", element: <AnalyticsPage /> },
-  { path: "/model", group: "Understand", icon: "🧠", label: "How good is the model?", title: "How good is the model?",
+  { path: "/model", group: "Understand", label: "How good is the model?", title: "How good is the model?",
     subtitle: "How the prediction model was chosen and tested, in simple terms first and full detail below.", element: <ModelPage /> },
 ];
 
@@ -52,7 +52,7 @@ export default function App() {
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
           <NavLink to="/" className="brand" end>
-            <span className="brand-mark" aria-hidden="true">📡</span>
+            <span className="brand-mark" aria-hidden="true">CR</span>
             <div><strong>Churn Retention</strong><small>Indian prepaid telecom</small></div>
           </NavLink>
           <button className="menu-btn" aria-expanded={menuOpen} aria-controls="main-nav"
@@ -64,7 +64,7 @@ export default function App() {
               <span className="nav-group-title">{g}</span>
               {SECTIONS.filter((s) => s.group === g).map((s) => (
                 <NavLink key={s.path} to={s.path} end className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
-                  <span className="nav-icon" aria-hidden="true">{s.icon}</span>{s.label}
+                  {s.label}
                 </NavLink>
               ))}
             </div>

@@ -23,10 +23,10 @@ const EXAMPLES = {
 };
 
 const CHOICES = [
-  { key: "SIM-007178", text: "🔴 About to leave", note: "Real customer from the base" },
-  { key: "network", text: "🟠 Network problems", note: "Example customer" },
-  { key: "loyal", text: "🟢 Loyal customer", note: "Example customer" },
-  { key: "typical", text: "⚪ Typical customer", note: "Default values" },
+  { key: "SIM-007178", tone: "high", text: "About to leave", note: "Real customer from the base" },
+  { key: "network", tone: "medium", text: "Network problems", note: "Example customer" },
+  { key: "loyal", tone: "low", text: "Loyal customer", note: "Example customer" },
+  { key: "typical", tone: "neutral", text: "Typical customer", note: "Default values" },
 ];
 
 // Empty optional fields are sent as null (the model fills them in).
@@ -94,14 +94,14 @@ export default function PredictPage() {
 
   return (
     <div className="page">
-      <PageIntro icon="💡" steps={["Pick an example or load a customer ID", "Check or change the details", "Press “Predict churn risk”"]}>
+      <PageIntro steps={["Pick an example or load a customer ID", "Check or change the details", "Press “Predict churn risk”"]}>
         The model reads 23 details about a prepaid customer and estimates the chance they will leave in the next 60 days.
       </PageIntro>
 
       <Card title="1. Choose a customer" subtitle="One click fills the form and shows the prediction.">
         <div className="choice-row">
           {CHOICES.map((c) => (
-            <button key={c.key} type="button" className="choice" onClick={() => choose(c.key)} disabled={busy}>
+            <button key={c.key} type="button" className={`choice choice-${c.tone}`} onClick={() => choose(c.key)} disabled={busy}>
               <strong>{c.text}</strong><span>{c.note}</span>
             </button>
           ))}
