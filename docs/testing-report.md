@@ -111,8 +111,8 @@ Two problems found and solved during the deployment:
    `t3.large` was refused, so the node is an `m7i-flex.large` (same 2 vCPU / 8 GiB, same vCPU quota use).
 2. **Two read permissions were missing** from the admin policy for an EKS *managed* node group
    (`iam:GetRole` on the EKS service-linked roles, `eks:DescribeAddonConfiguration`). They are added to
-   the policy file. Until that policy version is applied, the node runs in an interim *self-managed*
-   node group (`infra/aws/eksctl-nodegroup-interim.yaml`) with the same size and min = max = 1.
+   the policy file, but the project keeps the *self-managed* node group
+   (`infra/aws/eksctl-nodegroup-interim.yaml`, same size, min = max = 1) as its final, single node.
 
 ### Drift window fix (1 December 2026, tested locally)
 
@@ -132,6 +132,25 @@ features (max PSI 9.12) and `ChurnFeatureDriftSignificant` kept firing. Cause: t
 
 Not yet on EKS: the new backend image has not been deployed, and the running pods still hold the old window.
 
+## CI/CD deploy from GitHub Actions (1 December 2026)
+
+First deployment by the pipeline itself, started by hand (Actions → CI/CD → Run workflow, "deploy" ticked) on
+commit `f003c69` (includes the drift fix `022304c`). Deploy-on-push stays off (`AWS_DEPLOY_ENABLED` not set).
+
+| Check | Evidence | Result |
+|---|---|---|
+| Tests, quality gate, build, Trivy | Run #14: backend-and-model, frontend (10/10), build-and-scan green | ✅ |
+| OIDC login (no stored AWS keys) | Attempt 1 refused: GitHub sends the immutable subject `repo:nandithburla@150075721/indian-telecom-customer-churn-platform@1476893018:ref:refs/heads/main`, the role expected the old form. Trust policy updated to the new form (same repo + `main` only); attempt 2 assumed the role | ✅ after fix |
+| Images in ECR | `churn-backend` and `churn-frontend` tagged `f003c69f9c98…`, pushed 03:52 UTC | ✅ |
+| Helm | Revision 2 `deployed` ("Upgrade complete"), revision 1 `superseded`; rolling update, no downtime | ✅ |
+| Pods | backend 2/2 and frontend 1/1 on the ECR images of `f003c69`, 0 restarts | ✅ |
+| Model version | `/api/model-info` and `/api/health/ready` report `f003c69…`; Logistic Regression, test PR-AUC 0.4698, ROC-AUC 0.7875 (same as before) | ✅ |
+| Frontend | `GET /` through the load balancer → 200 | ✅ |
+| Drift fix active | New pods start with 0 rows; the same customer requested 20 times → 1 row per pod | ✅ |
+| Load test (new script, random real customers, 3 min) | 8,216 requests, 0 failed; HPA 2 → 3 and stopped at 3; node CPU fully used during the test (≈1.98 cores), 4 % after | ✅ |
+| Drift after the load test | All 3 pods: 1,000 customers, **stable**, max PSI 0.025–0.029; `ChurnFeatureDriftSignificant` not firing (before the fix: significant, PSI 9.12) | ✅ |
+| Node health | Ready; no memory, disk or PID pressure | ✅ |
+
 ## Security scans (Trivy 0.70.0, CI settings)
 
 | Image | Gate (CRITICAL with fix) | Report (HIGH+CRITICAL) |
@@ -143,7 +162,7 @@ Details: [security-findings.md](security-findings.md).
 
 ## Not tested
 
-- **CI/CD deploy job on AWS:** the cluster and the OIDC deploy role exist, but the GitHub secret and variables
-  that switch the job on are not set yet (see infra/aws/README.md), so the deployment above was run from a workstation.
-- **Alertmanager notifications:** not tested; no e-mail or Slack receiver is configured.
-- **Load beyond one node:** both HPA tests ran on single-node clusters (Docker Desktop and EKS phase 1).
+- **Deploy on every push:** off on purpose until approved; only the manual deploy has been tested.
+- **Alertmanager e-mail on EKS:** prepared and tested locally with dummy values; real delivery needs the
+  owner's app password (`infra/aws/set-alert-email.ps1`).
+- **More than one node:** not planned; the project stays on one node.

@@ -42,15 +42,20 @@ powershell -File infra/aws/check-account.ps1          # must print the project a
 eksctl create cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
 ```
 
-One m7i-flex.large (2 vCPU, 8 GiB, the same size as a t3.large; the account is on the AWS Free Tier plan, which only launches free-tier-eligible types) runs the phase-1 app (backend 2–3 pods, frontend 1) plus the
-monitoring stack. Creating the cluster takes about 15–20 minutes. A second node is added only
-after the vCPU quota increase **and** explicit approval:
-`eksctl scale nodegroup --cluster telecom-churn-eks --name workers --nodes 2 --nodes-min 2 --nodes-max 2 --profile telecom-churn`.
+The cluster file creates the control plane only. The single worker node comes from the self-managed node group:
 
-If `eksctl create cluster` stops at the `vpc-cni` add-on or the managed node group with an
-`AccessDenied` for `eks:DescribeAddonConfiguration` or `iam:GetRole`, the admin policy is older than v3.
-Either apply v3, or create the add-on with `aws eks create-addon --addon-name vpc-cni` and use the
-self-managed node group in `infra/aws/eksctl-nodegroup-interim.yaml` (this is what the project runs now).
+```bash
+eksctl create nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --profile telecom-churn
+```
+
+One m7i-flex.large (2 vCPU, 8 GiB, the same size as a t3.large; the account is on the AWS Free Tier plan, which only
+launches free-tier-eligible types) runs the app (backend 2–3 pods, frontend 1) plus the monitoring stack. The project
+stays on this one node (no quota increase, no second node). Creating the cluster takes about 15–20 minutes.
+
+If `eksctl create cluster` stops at the `vpc-cni` add-on with an `AccessDenied` for `eks:DescribeAddonConfiguration`,
+the admin policy is v2: create the add-on with
+`aws eks create-addon --cluster-name telecom-churn-eks --addon-name vpc-cni --region eu-north-1 --profile telecom-churn`
+and continue with the node group.
 
 The config disables the NAT gateway, which eksctl would otherwise create (billed per hour plus per GB).
 The nodes then sit in public subnets, which is acceptable for a short demo. Pods stay protected:

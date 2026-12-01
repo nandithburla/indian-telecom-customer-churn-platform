@@ -87,7 +87,7 @@ Short, simple answers to likely questions, grouped by topic.
 | Why Helm? | One reusable chart with different values per environment (local vs EKS). It has releases and `helm rollback`. |
 | What is in the chart? | Deployments, Services, HPA, ConfigMap, optional Secret and Ingress, a ServiceMonitor, and a ServiceAccount without an API token. |
 | Liveness vs readiness vs startup probe? | Startup: allows time to load the model. Readiness: send traffic only when ready. Liveness: restart if the process stops responding. |
-| How does the HPA work? | It reads CPU from metrics-server and adds backend pods when average CPU is above 70% of the request: 2 to 3 pods on the single-node phase 1 (up to 4 in phase 2). The load test scaled it from 2 to 3 pods and stopped at the maximum, with 0 failed requests. |
+| How does the HPA work? | It reads CPU from metrics-server and adds backend pods when average CPU is above 70% of the request: 2 to 3 pods on the single node. The load test scaled it from 2 to 3 pods and stopped at the maximum, with 0 failed requests. |
 | Why no `replicas` in the backend Deployment? | The HPA owns the pod count. A fixed number would reset the scaling on every deploy. |
 | Security settings? | Non-root users, no capabilities, read-only filesystem for the backend, internal-only backend Service. |
 
@@ -114,9 +114,10 @@ Short, simple answers to likely questions, grouped by topic.
 
 | Question | Answer |
 |---|---|
-| What runs on AWS? | ECR (images), EKS with one m7i-flex.large node (2 vCPU, 8 GiB) in phase 1 (a second node only after a quota increase and explicit approval) and one load balancer for the frontend. No NAT gateway. |
+| What runs on AWS? | ECR (images), EKS with one m7i-flex.large node (2 vCPU, 8 GiB) (the only worker node; the account's vCPU quota leaves room for exactly one) and one load balancer for the frontend. No NAT gateway. |
 | Why m7i-flex.large and not t3.large? | The AWS account is on the Free Tier plan, which only launches free-tier-eligible types. m7i-flex.large has the same 2 vCPU and 8 GiB, so the sizing and the vCPU quota use stay the same. |
-| Why a self-managed node group right now? | A managed node group needed two read permissions the admin policy did not have yet. Instead of widening the policy myself, I used a self-managed group (an Auto Scaling group, min = max = 1) that the policy already allowed, and added the two permissions to the policy file for the owner to apply. |
+| Why a self-managed node group? | A managed node group needed two read permissions the admin policy did not have. Instead of widening the policy myself, I used a self-managed group (an Auto Scaling group, min = max = 1) that the policy already allowed. Since the project stays on one node, it is the final setup. |
+| How does GitHub deploy to AWS without keys? | OIDC: GitHub gives the job a short-lived signed token, and AWS lets it assume one role only if the token's `sub` is exactly this repository's `main` branch. GitHub now sends an immutable `sub` that includes the owner and repository IDs, so the trust policy was updated to that form; a renamed or re-created repository cannot match. |
 | How did you prove the other project is safe? | The admin policy has explicit Deny statements for its clusters, VPC, NAT gateway, instances, load balancer, target group, registries, roles and tagged node resources. I checked it: describing `mandi-eks` returns "explicit deny". |
 | What did the EKS test show? | 13/13 end-to-end checks through the AWS load balancer, the HPA went 2 → 3 under load with 8,511 requests and 0 failures, all Prometheus targets up, and the drift alert fired after the tariff-hike upload. |
 | Cost? | About $2 for an 8-hour demo day; about $175/month if left running. So it is deleted after the demo (cleanup in `infra/aws/README.md`). |

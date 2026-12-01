@@ -86,31 +86,25 @@ All actions are pinned to full commit SHAs.
 Project-specific plan, IAM policies, account check and cluster file: **[infra/aws/README.md](../infra/aws/README.md)**.
 General steps: [eks-setup.md](eks-setup.md). Region `eu-north-1`, cluster `telecom-churn-eks` (the account ID is kept in the git-ignored `infra/aws/local/values.json`).
 
-### Phased sizing
+### Sizing (final)
 
-| | Phase 1 (now) | Phase 2 (only after quota approval **and** explicit approval) |
-|---|---|---|
-| Worker nodes | 1 × m7i-flex.large (min = desired = max = 1) | 2 × m7i-flex.large (`eksctl scale nodegroup … --nodes 2`, by hand) |
-| Backend | 2 pods, HPA 2–3 | HPA 2–4 (`-f values-eks-phase2.yaml`, enabled with repository variable `EKS_PHASE=2`) |
-| Frontend | 1 pod | 1 pod |
-
-Why phases: the account's EC2 vCPU quota is 8 and other workloads already use 6, so only one
-2-vCPU node fits until AWS raises the quota to 16. The scheduled workflow
-`.github/workflows/quota-check.yml` checks the quota every 6 hours with a **read-only** role and
-opens a GitHub issue when it is approved. It never scales or changes anything.
+One m7i-flex.large node (2 vCPU, 8 GiB) in the self-managed node group `workers-interim`, min = desired = max = 1.
+Backend 2 pods with HPA 2–3, frontend 1 pod. The account's EC2 vCPU quota is 8 and other workloads already use 6,
+so exactly one 2-vCPU node fits; the project stays on it (decision of 1 December 2026: no quota increase, no second
+node). Under a 3-minute load test the backend scaled 2 → 3 and the node's CPU was fully used, with 0 failed requests.
 
 ### Estimated cost (prices from the AWS Pricing API, eu-north-1)
 
-| Resource | Price | Phase 1, 8-hour day | Phase 1, 30 days | Phase 2, 8-hour day |
-|---|---|---|---|---|
-| EKS control plane | $0.10 / hour | $0.80 | ~$73 | $0.80 |
-| m7i-flex.large node(s) | $0.1018 / hour each | $0.81 | ~$74 | $1.63 |
-| Node disks (20 GB gp3 each) | $0.0836 / GB-month | ~$0.05 | ~$1.7 | ~$0.10 |
-| Load balancer (frontend) | $0.0266 / hour + $0.0076 / GB | ~$0.21 | ~$19 | ~$0.21 |
-| Public IPv4 (node(s) + LB) | $0.005 / hour each | ~$0.08 | ~$7 | ~$0.12 |
-| ECR storage (~1 GB) | ~$0.10 / GB-month | ~$0 | ~$0.10 | ~$0 |
-| NAT gateway | **not created** | $0 | $0 | $0 |
-| **Total** | | **≈ $1.95** | **≈ $175** | **≈ $2.86** |
+| Resource | Price | 8-hour day | 30 days |
+|---|---|---|---|
+| EKS control plane | $0.10 / hour | $0.80 | ~$73 |
+| m7i-flex.large node | $0.1018 / hour each | $0.81 | ~$74 |
+| Node disks (20 GB gp3 each) | $0.0836 / GB-month | ~$0.05 | ~$1.7 |
+| Load balancer (frontend) | $0.0266 / hour + $0.0076 / GB | ~$0.21 | ~$19 |
+| Public IPv4 (node + LB) | $0.005 / hour each | ~$0.08 | ~$7 |
+| ECR storage (~1 GB) | ~$0.10 / GB-month | ~$0 | ~$0.10 |
+| NAT gateway | **not created** | $0 | $0 |
+| **Total** | | **≈ $1.95** | **≈ $175** |
 
 **Create it on the demo day and delete it the same day** (`eksctl delete cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn`).
 The 30-day column shows why leaving it running is expensive.

@@ -1,15 +1,15 @@
-# INTERIM worker node for telecom-churn-eks (self-managed node group).
+# The ONLY worker node of telecom-churn-eks (self-managed node group).
 #
-# Why: the main config (eksctl-cluster.yaml) uses an EKS *managed* node group. Creating one
-# needs two read permissions that the current admin policy does not have yet
-# (iam:GetRole on the EKS node-group service-linked role, eks:DescribeAddonConfiguration).
-# A self-managed node group (an EC2 Auto Scaling group that eksctl creates) needs neither,
-# so the cluster can run now. Same size and limits: ONE m7i-flex.large (2 vCPU, 8 GiB), min = desired = max = 1.
+# Final decision (1 December 2026): the project stays on this one node. No vCPU quota increase,
+# no second node, no managed node group. The name "workers-interim" is kept from its first use,
+# because renaming a node group means replacing the node.
+#
+# Why self-managed: an EKS *managed* node group needs two read permissions that the admin policy (v2)
+# does not have (iam:GetRole on the EKS service-linked role, eks:DescribeAddonConfiguration). A
+# self-managed node group (an EC2 Auto Scaling group that eksctl creates) needs neither.
+# Size: ONE m7i-flex.large (2 vCPU, 8 GiB), min = desired = max = 1.
 #
 # Create:  eksctl create nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --profile telecom-churn
-# Switch to the managed group later (after the policy update), one node at a time because of the vCPU quota:
-#   eksctl delete nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --approve --profile telecom-churn
-#   eksctl create nodegroup -f infra/aws/eksctl-cluster.yaml --profile telecom-churn
 apiVersion: eksctl.io/v1alpha5
 kind: ClusterConfig
 

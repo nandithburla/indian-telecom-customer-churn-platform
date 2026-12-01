@@ -1,6 +1,5 @@
-# Default settings for the churn platform chart = PHASE 1 on EKS (one m7i-flex.large node).
+# Default settings for the churn platform chart = EKS (one m7i-flex.large node, final sizing).
 # Override per environment with -f values-local.yaml or --set key=value.
-# Phase 2 (only after the vCPU quota increase AND explicit approval): add -f values-eks-phase2.yaml.
 
 backend:
   image:

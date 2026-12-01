@@ -15,9 +15,9 @@ protected) are **not committed**, because this repository is public. They live i
 | Customer-managed policy | `telecom-churn-admin-policy` (attached to the **group**) |
 | AWS CLI profile | `telecom-churn` |
 | GitHub deploy role (OIDC) | `github-telecom-churn-deploy` + `github-deploy-policy` |
-| GitHub quota-check role (OIDC, read-only) | `github-telecom-churn-quota-check` + `github-quota-check-policy` |
+| GitHub quota-check role (no longer used) | `github-telecom-churn-quota-check` (removed at teardown) |
 | ECR repositories | `churn-backend`, `churn-frontend` |
-| EKS cluster | `telecom-churn-eks`: phase 1 = **1 × m7i-flex.large** (min = desired = max = 1), own VPC, no NAT gateway |
+| EKS cluster | `telecom-churn-eks`: **1 × m7i-flex.large** (min = desired = max = 1), own VPC, no NAT gateway |
 
 ## Files
 
@@ -26,9 +26,9 @@ protected) are **not committed**, because this repository is public. They live i
 | `iam/telecom-churn-admin-policy.json` | Permissions for the group/user that runs eksctl, ECR and Helm commands (placeholders for IDs) |
 | `iam/github-oidc-trust-policy.json` | Only this repo's `main` branch may assume the GitHub deploy role |
 | `iam/github-deploy-policy.json` | CI/CD may push to the 2 ECR repositories and describe the one cluster. Nothing else. |
-| `iam/github-quota-check-trust-policy.json` / `iam/github-quota-check-policy.json` | The scheduled quota check may **only read** the vCPU quota and its request history |
-| `eksctl-cluster.yaml` | Cluster definition (phase 1, managed node group) |
-| `eksctl-nodegroup-interim.yaml` | Self-managed node group used **now** (same size) until policy v3 is applied |
+| `iam/github-quota-check-trust-policy.json` / `iam/github-quota-check-policy.json` | Read-only role of the dropped quota watch (kept for reference) |
+| `eksctl-cluster.yaml` | Cluster definition (control plane, VPC without NAT gateway, add-ons; no nodes) |
+| `eksctl-nodegroup-interim.yaml` | The project's only worker node: self-managed node group `workers-interim`, 1 × m7i-flex.large |
 | `install-monitoring.ps1` | metrics-server + Prometheus/Grafana/Alertmanager on the cluster |
 | `set-alert-email.ps1` | Asks for the alert e-mail settings (hidden password prompt) and stores them only in the Secret `alertmanager-churn-email` |
 | `open-monitoring.ps1` | Opens Grafana, Prometheus and Alertmanager through a private tunnel (not public on purpose) |
@@ -61,21 +61,18 @@ protected) are **not committed**, because this repository is public. They live i
    only after that check passes. The `default` profile is never used.
 4. kubectl and helm always name the context explicitly (`--context` / `--kube-context`).
 
-## Phased deployment
+## Sizing (final decision, 1 December 2026)
 
-| | Phase 1 | Phase 2 |
-|---|---|---|
-| When | Now | Only after the vCPU quota increase (8 → 16) **and** explicit approval |
-| Nodes | 1 × m7i-flex.large (2 vCPU, 8 GiB) | 2 × m7i-flex.large (`eksctl scale nodegroup … --nodes 2`, by hand; node group `workers-interim` while the interim group is in use) |
-| Backend | 2 pods, HPA 2–3 | HPA 2–4 (repository variable `EKS_PHASE=2` adds `values-eks-phase2.yaml`) |
-| Frontend | 1 pod | 1 pod |
+The project stays on **one** worker node: no vCPU quota increase, no second node, no managed node group.
 
-Why: the account's EC2 vCPU quota is 8, and other workloads already use 6. One 2-vCPU node fits now.
+| | Setting |
+|---|---|
+| Node | 1 × m7i-flex.large (2 vCPU, 8 GiB) in the self-managed node group `workers-interim` (min = desired = max = 1) |
+| Backend | 2 pods, HPA 2–3 at 70 % CPU (3 pods still fit on the node; tested) |
+| Frontend | 1 pod |
 
-**Quota watch:** `.github/workflows/quota-check.yml` runs every 6 hours (enable it with the
-variable `QUOTA_CHECK_ENABLED=true` and the secret `AWS_QUOTA_CHECK_ROLE`). It reads the quota with
-the read-only role and **opens one GitHub issue** when the increase is approved, or refused. It
-never scales the cluster, changes replicas or creates AWS resources.
+Why: the account's EC2 vCPU quota is 8, and other workloads already use 6, so exactly one 2-vCPU node fits.
+The node group keeps its first name, `workers-interim`, because renaming it would mean replacing the node.
 
 ## Stages and current status (1 December 2026)
 
@@ -83,58 +80,62 @@ never scales the cluster, changes replicas or creates AWS resources.
 |---|---|---|---|
 | 1. IAM group, user, policy, access key, CLI profile | You | identity only | ✅ done |
 | 2. Verification + read-only checks | Me | nothing | ✅ done |
-| 2b. Admin policy v2 (Mandi denies + quota role) | You (console) | new policy version | ✅ done |
+| 2b. Admin policy v2 (Mandi denies) | You (console) | new policy version | ✅ done |
 | 3. ECR repositories (scan on push, keep last 10 images) | Me | `churn-backend`, `churn-frontend` | ✅ done |
-| 4. GitHub roles (trust the existing OIDC provider) | Me | `github-telecom-churn-deploy`, `github-telecom-churn-quota-check` | ✅ done |
-| 5. EKS cluster + one node + access entry for the deploy role | Me | `telecom-churn-eks` | ✅ running (interim node group, see below) |
-| 6. Monitoring + first deploy | Me | Helm releases `monitoring`, `metrics-server`, `churn` | ✅ done, 13/13 end-to-end on AWS |
-| 6b. Admin policy v3 (2 read permissions for managed node groups) | You (console) | new policy version | ⏳ to do |
-| 6c. GitHub secret + variables for the CI deploy job and quota check | You (GitHub settings) | repository settings | ⏳ to do |
-| 7. Phase 2 (optional) | Me, after quota approval **and** your approval | second node | not started |
-| 8. Teardown | Me | deletes stages 7 → 3 | when the demo is over |
+| 4. GitHub deploy role (trusts the existing OIDC provider) | Me | `github-telecom-churn-deploy` | ✅ done |
+| 5. EKS cluster + one node + access entry for the deploy role | Me | `telecom-churn-eks`, node group `workers-interim` | ✅ running |
+| 6. Monitoring + first deploy (from the workstation) | Me | Helm releases `monitoring`, `metrics-server`, `churn` | ✅ done, 13/13 end-to-end on AWS |
+| 6c. GitHub secret + variables, first deploy **from GitHub Actions** | You + me | repository settings, Helm revision 2 | see "CI/CD deploy" below |
+| 7. Teardown | Me, after your explicit approval | deletes stages 6 → 3 | when the evaluation is over |
+
+Not used any more: the read-only role `github-telecom-churn-quota-check` (from the dropped quota watch; it has no
+cost and is removed at teardown) and admin policy v3 (only needed for a managed node group; optional).
 
 ### What happened during stage 5
 
 - **Free Tier plan:** the account only launches free-tier-eligible instance types, and `t3.large`
-  was refused. `m7i-flex.large` has the same 2 vCPU / 8 GiB and is eligible, so both node-group files use it.
+  was refused. `m7i-flex.large` has the same 2 vCPU / 8 GiB and is eligible.
 - **Managed node group blocked by two missing read permissions:** `eks:DescribeAddonConfiguration`
-  (eksctl reads the vpc-cni add-on settings) and `iam:GetRole` on the EKS service-linked roles (EKS checks
-  that its node-group role exists). The `vpc-cni` add-on was created directly instead, and the node runs in
-  a **self-managed** node group (`eksctl-nodegroup-interim.yaml`, an Auto Scaling group with min = max = 1).
-  Both permissions are now in `iam/telecom-churn-admin-policy.json` (v3).
+  (eksctl reads the vpc-cni add-on settings) and `iam:GetRole` on the EKS service-linked roles. The `vpc-cni`
+  add-on was created directly instead, and the node runs in a **self-managed** node group
+  (`eksctl-nodegroup-interim.yaml`, an Auto Scaling group with min = max = 1). That is now the final setup.
 
-### To do (you)
+### Rebuild from scratch (reproducible path)
 
-1. **Apply policy v3:** `powershell -File infra/aws/fill-policies.ps1`, then paste
-   `local/telecom-churn-admin-policy.filled.json` into IAM → Policies → `telecom-churn-admin-policy` → Edit → JSON
-   (same steps as v2; check the account ID first).
-2. **GitHub → Settings → Secrets and variables → Actions:**
+```powershell
+powershell -File infra/aws/check-account.ps1
+eksctl create cluster -f infra/aws/eksctl-cluster.yaml --profile telecom-churn      # control plane only, no nodes
+aws eks create-addon --cluster-name telecom-churn-eks --addon-name vpc-cni --region eu-north-1 --profile telecom-churn   # only if eksctl stopped at vpc-cni (policy v2)
+eksctl create nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --profile telecom-churn
+powershell -File infra/aws/install-monitoring.ps1
+```
 
-   | Type | Name | Value |
-   |---|---|---|
-   | Secret | `AWS_ROLE_TO_ASSUME` | ARN of `github-telecom-churn-deploy` |
-   | Secret | `AWS_QUOTA_CHECK_ROLE` | ARN of `github-telecom-churn-quota-check` |
-   | Variable | `AWS_REGION` | `eu-north-1` |
-   | Variable | `EKS_CLUSTER_NAME` | `telecom-churn-eks` |
-   | Variable | `AWS_DEPLOY_ENABLED` | `true` |
-   | Variable | `QUOTA_CHECK_ENABLED` | `true` (only after the quota request below) |
-   | Variable | `EKS_PHASE` | **do not set** (only `2` after quota approval and your approval) |
+Then deploy from GitHub Actions (below) or with `infra/aws/deploy-from-workstation.ps1`.
 
-   Get the two role ARNs on your computer (they contain the account ID, so they are kept out of this repository):
-   `aws iam get-role --role-name github-telecom-churn-deploy --query Role.Arn --output text --profile telecom-churn`
-   (and the same with `github-telecom-churn-quota-check`).
+### CI/CD deploy (GitHub Actions)
 
-   **What happens next:** with `AWS_DEPLOY_ENABLED=true`, **every push to `main`** (and a manual
-   "Run workflow") runs the deploy job: images of that commit go to ECR, then `helm upgrade --atomic`
-   does a rolling update (`maxUnavailable: 0`, so no downtime) and checks the model version. If it
-   fails, Helm restores the previous release automatically. A new release also starts the backend pods
-   with an empty drift window. Manual rollback: `helm rollback churn <revision> -n churn-platform`.
+GitHub → Settings → Secrets and variables → Actions:
 
-3. **vCPU quota request (8 → 16):** Service Quotas → AWS services → Amazon EC2 → *Running On-Demand
-   Standard (A, C, D, H, I, M, R, T, Z) instances* (`L-1216C47A`) → Request increase at account level → 16.
-4. **Optional, after step 1:** move to the managed node group (short downtime, because the quota allows one node):
-   `eksctl delete nodegroup -f infra/aws/eksctl-nodegroup-interim.yaml --approve --profile telecom-churn`, then
-   `eksctl create nodegroup -f infra/aws/eksctl-cluster.yaml --profile telecom-churn`.
+| Type | Name | Value | Status |
+|---|---|---|---|
+| Secret | `AWS_ROLE_TO_ASSUME` | ARN of `github-telecom-churn-deploy` | ✅ set |
+| Variable | `AWS_REGION` | `eu-north-1` | ✅ set |
+| Variable | `EKS_CLUSTER_NAME` | `telecom-churn-eks` | ✅ set |
+| Variable | `AWS_DEPLOY_ENABLED` | `true` = deploy on every push to `main` | **not set** (manual deploys only, until approved) |
+
+Get the role ARN on your computer (it contains the account ID, so it is kept out of this repository):
+`aws iam get-role --role-name github-telecom-churn-deploy --query Role.Arn --output text --profile telecom-churn`
+
+- **Manual deploy:** Actions → CI/CD → **Run workflow** on `main`, tick **"Deploy this commit to EKS"**. The deploy job
+  runs only after the tests, the model quality gate, the image build and the Trivy scan have passed.
+- **What it does:** prints the OIDC identity, assumes the deploy role (no stored AWS keys), pushes both images
+  tagged with the commit SHA to ECR, `helm upgrade --atomic` (rolling update, `maxUnavailable: 0`), and checks that
+  `/api/model-info` reports that commit. If anything fails, Helm restores the previous release automatically.
+- **Manual rollback:** `helm rollback churn <revision> -n churn-platform`.
+- **OIDC subject:** GitHub sends the immutable form
+  `repo:nandithburla@150075721/indian-telecom-customer-churn-platform@1476893018:ref:refs/heads/main`
+  (owner and repository IDs included). The role's trust policy (`iam/github-oidc-trust-policy.json`) must match it
+  exactly; the older form without the IDs was refused (`Not authorized to perform sts:AssumeRoleWithWebIdentity`).
 
 ### Opening the app, Grafana and Prometheus
 
@@ -155,13 +156,13 @@ and add it to the frontend Service (annotation `service.beta.kubernetes.io/aws-l
 
 ## Estimated cost (AWS Pricing API, eu-north-1)
 
-| Resource | Price | Phase 1, 8-hour day | Phase 1, 30 days | Phase 2, 8-hour day |
-|---|---|---|---|---|
-| EKS control plane | $0.10/h | $0.80 | ~$73 | $0.80 |
-| m7i-flex.large node(s) | $0.1018/h each | $0.81 | ~$74 | $1.63 |
-| 20 GB gp3 disk per node | $0.0836/GB-month | ~$0.05 | ~$1.7 | ~$0.10 |
-| Load balancer (frontend) | $0.0266/h + $0.0076/GB | ~$0.21 | ~$19 | ~$0.21 |
-| Public IPv4 (node(s) + LB) | $0.005/h each | ~$0.08 | ~$7 | ~$0.12 |
-| ECR (~1 GB) | ~$0.10/GB-month | ~$0 | ~$0.10 | ~$0 |
-| NAT gateway | **none** | $0 | $0 | $0 |
-| **Total** | | **≈ $1.95** | **≈ $175** | **≈ $2.86** |
+| Resource | Price | 8-hour day | 30 days |
+|---|---|---|---|
+| EKS control plane | $0.10/h | $0.80 | ~$73 |
+| m7i-flex.large node | $0.1018/h each | $0.81 | ~$74 |
+| 20 GB gp3 disk per node | $0.0836/GB-month | ~$0.05 | ~$1.7 |
+| Load balancer (frontend) | $0.0266/h + $0.0076/GB | ~$0.21 | ~$19 |
+| Public IPv4 (node + LB) | $0.005/h each | ~$0.08 | ~$7 |
+| ECR (~1 GB) | ~$0.10/GB-month | ~$0 | ~$0.10 |
+| NAT gateway | **none** | $0 | $0 |
+| **Total** | | **≈ $1.95** | **≈ $175** |
