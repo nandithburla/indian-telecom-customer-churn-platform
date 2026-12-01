@@ -1,8 +1,11 @@
 # CI/CD pipeline:
 # push -> tests + model quality gate -> Docker build -> Trivy scan -> ECR -> EKS
 #
-# The deploy job only runs when the repository variable AWS_DEPLOY_ENABLED is "true".
-# Until AWS is set up, the pipeline still tests, trains, builds and scans every push.
+# Deploying to EKS happens in two ways:
+#   - by hand: Actions -> CI/CD -> "Run workflow" on main with "deploy" ticked;
+#   - automatically on every push to main, ONLY when the repository variable
+#     AWS_DEPLOY_ENABLED is "true" (switched on after a successful manual deploy).
+# Without either, the pipeline still tests, trains, builds and scans every push.
 #
 # Every action is pinned to a full commit SHA (the version is in the comment).
 # A tag can be moved to different code. A commit SHA cannot, so a hijacked
@@ -16,6 +19,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy this commit to EKS after all tests and scans pass"
+        type: boolean
+        default: false
 
 # One run per branch at a time. A newer pull-request run cancels the older one.
 # Runs on main are queued, never cancelled, so a deploy is never cut off halfway.
@@ -195,11 +203,15 @@ jobs:
           retention-days: 1
 
   # ---------------------------------------------------------------
-  # Job 4: push to ECR and deploy to EKS. Only for pushes to main, when enabled.
+  # Job 4: push to ECR and deploy to EKS. Only from main: by hand ("deploy" ticked),
+  # or on push when AWS_DEPLOY_ENABLED is "true". Pull requests never deploy.
   # ---------------------------------------------------------------
   deploy:
     needs: build-and-scan
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        (github.event_name == 'workflow_dispatch' && inputs.deploy) ||
+        (github.event_name == 'push' && vars.AWS_DEPLOY_ENABLED == 'true'))
     runs-on: ubuntu-latest
     # Only one deployment to the cluster at a time, across all branches and runs.
     concurrency:
