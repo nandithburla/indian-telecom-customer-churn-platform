@@ -1,0 +1,10 @@
+# Extra monitoring values: makes Alertmanager read its configuration (with the e-mail receiver)
+# from the Kubernetes Secret "alertmanager-churn-email" instead of the chart's built-in config.
+#
+# Use it ONLY after that Secret exists (created by infra/aws/set-alert-email.ps1);
+# install-monitoring.ps1 adds this file automatically when it finds the Secret.
+# No address or password is written here, because this repository is public.
+alertmanager:
+  alertmanagerSpec:
+    useExistingSecret: true                # do not create the chart's own config Secret
+    configSecret: alertmanager-churn-email # must contain the key "alertmanager.yaml"

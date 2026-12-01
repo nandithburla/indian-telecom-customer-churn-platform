@@ -102,10 +102,32 @@ None of them should fire on a healthy, idle system. In testing they behaved as e
 
 The chart's built-in `Watchdog` alert always fires **on purpose**: it proves the alert pipeline works.
 
-**Notifications:** Alertmanager has no e-mail or Slack receiver configured, because that needs
-SMTP or webhook credentials. Alerts are visible in the Alertmanager UI, in Prometheus (Alerts tab)
-and in Grafana. To add one, set `alertmanager.config.receivers` in `helm/monitoring-values.yaml`
-with credentials from a Kubernetes Secret (never in Git).
+**Notifications (e-mail):** the whole Alertmanager configuration, including the SMTP app password,
+lives only in the Kubernetes Secret `alertmanager-churn-email`, never in Git.
+
+1. `powershell -File infra/aws/set-alert-email.ps1` asks for the receiving address, the sending
+   account and its app password (hidden prompt). It fills `monitoring/alertmanager/alertmanager-email.template.yaml`
+   in memory and sends the Secret to the cluster through standard input, with no file on disk.
+2. `powershell -File infra/aws/install-monitoring.ps1` finds the Secret and adds
+   `helm/monitoring-values-email.yaml` (`useExistingSecret` + `configSecret`). Alertmanager reloads
+   its configuration without a restart.
+
+Routing: every alert goes to e-mail (one e-mail per alert type and namespace, a reminder every 12 h,
+and a "resolved" e-mail), except `Watchdog` and `InfoInhibitor`, which go to `null`.
+
+Tested on the local Docker Desktop cluster with dummy values (1 December 2026): `amtool check-config`
+SUCCESS; Alertmanager loaded the Secret, and its API shows the password as `<secret>`; a test alert
+was routed to the `email` receiver and Alertmanager tried to send it (it failed only because the dummy
+mail server did not exist). Delivery to a real inbox can only be checked with real credentials.
+
+Send a test alert (with the Alertmanager tunnel open):
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:9093/api/v2/alerts -ContentType "application/json" -Body '[{"labels":{"alertname":"EmailTest","severity":"warning","namespace":"churn-platform"},"annotations":{"summary":"Test e-mail from the churn platform"}}]'
+```
+
+Without the Secret, Alertmanager uses the chart default (receiver `null`): alerts are then visible only
+in the Alertmanager UI, in Prometheus (Alerts tab) and in Grafana.
 
 ## Drift vs degradation
 

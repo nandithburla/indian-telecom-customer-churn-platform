@@ -30,6 +30,7 @@ protected) are **not committed**, because this repository is public. They live i
 | `eksctl-cluster.yaml` | Cluster definition (phase 1, managed node group) |
 | `eksctl-nodegroup-interim.yaml` | Self-managed node group used **now** (same size) until policy v3 is applied |
 | `install-monitoring.ps1` | metrics-server + Prometheus/Grafana/Alertmanager on the cluster |
+| `set-alert-email.ps1` | Asks for the alert e-mail settings (hidden password prompt) and stores them only in the Secret `alertmanager-churn-email` |
 | `open-monitoring.ps1` | Opens Grafana, Prometheus and Alertmanager through a private tunnel (not public on purpose) |
 | `deploy-from-workstation.ps1` | Same steps as the CI deploy job: push to ECR, `helm upgrade --atomic`, verify model version |
 | `check-account.ps1` | Safety check: stops unless the `telecom-churn` profile is the project account and user |
@@ -117,6 +118,17 @@ never scales the cluster, changes replicas or creates AWS resources.
    | Variable | `EKS_CLUSTER_NAME` | `telecom-churn-eks` |
    | Variable | `AWS_DEPLOY_ENABLED` | `true` |
    | Variable | `QUOTA_CHECK_ENABLED` | `true` (only after the quota request below) |
+   | Variable | `EKS_PHASE` | **do not set** (only `2` after quota approval and your approval) |
+
+   Get the two role ARNs on your computer (they contain the account ID, so they are kept out of this repository):
+   `aws iam get-role --role-name github-telecom-churn-deploy --query Role.Arn --output text --profile telecom-churn`
+   (and the same with `github-telecom-churn-quota-check`).
+
+   **What happens next:** with `AWS_DEPLOY_ENABLED=true`, **every push to `main`** (and a manual
+   "Run workflow") runs the deploy job: images of that commit go to ECR, then `helm upgrade --atomic`
+   does a rolling update (`maxUnavailable: 0`, so no downtime) and checks the model version. If it
+   fails, Helm restores the previous release automatically. A new release also starts the backend pods
+   with an empty drift window. Manual rollback: `helm rollback churn <revision> -n churn-platform`.
 
 3. **vCPU quota request (8 → 16):** Service Quotas → AWS services → Amazon EC2 → *Running On-Demand
    Standard (A, C, D, H, I, M, R, T, Z) instances* (`L-1216C47A`) → Request increase at account level → 16.
