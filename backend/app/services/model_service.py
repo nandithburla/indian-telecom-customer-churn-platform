@@ -50,9 +50,14 @@ class ModelService:
         self.segment_names = {int(k): v for k, v in self.metadata["segment_names"].items()}
         self.horizon = horizon_months
 
-        # Live drift: the most recent scored customers, protected by a lock because
-        # several requests can arrive at the same time.
-        self._window = deque(maxlen=drift_window)
+        # Live drift: the most recent DISTINCT scored customers, protected by a lock because
+        # several requests can arrive at the same time. The set of keys lets us skip a customer
+        # who is already in the window: scoring the same customer again (a load test, or a user
+        # clicking "Predict" many times) says nothing new about the incoming data and would
+        # otherwise fill the window with copies and show false drift.
+        self._window: deque = deque()
+        self._window_keys: set = set()
+        self._window_size = drift_window
         self._lock = threading.Lock()
         self._drift_every = drift_every
         self._since_drift_update = 0
@@ -165,18 +170,30 @@ class ModelService:
 
     # ---------- drift ----------
 
+    # Adds newly scored customers to the live drift window, skipping exact repeats
+    # of a customer already in it. The oldest customer drops out when the window is full.
     def _remember(self, frame: pd.DataFrame) -> None:
         with self._lock:
+            added = 0
             for record in frame[INPUT_FEATURES].to_dict("records"):
-                self._window.append(record)
-            self._since_drift_update += len(frame)
-            due = self._since_drift_update >= self._drift_every
+                # Missing values become None, so two identical rows with gaps give the same key.
+                key = tuple(None if pd.isna(v) else v for v in record.values())
+                if key in self._window_keys:
+                    continue
+                self._window.append((key, record))
+                self._window_keys.add(key)
+                if len(self._window) > self._window_size:
+                    oldest_key, _ = self._window.popleft()
+                    self._window_keys.discard(oldest_key)
+                added += 1
+            self._since_drift_update += added
+            due = added > 0 and self._since_drift_update >= self._drift_every
         if due:
             self.update_live_drift()
 
     def update_live_drift(self) -> dict:
         with self._lock:
-            window = pd.DataFrame(list(self._window), columns=INPUT_FEATURES)
+            window = pd.DataFrame([record for _, record in self._window], columns=INPUT_FEATURES)
             self._since_drift_update = 0
         report = drift.compare(self.reference, window)
         report["source"] = "live window of recently scored customers"

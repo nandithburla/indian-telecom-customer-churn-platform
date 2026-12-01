@@ -60,6 +60,29 @@ def test_bulk_rejects_too_many_rows(client, monkeypatch):
     assert upload(client, "/api/predict/bulk", csv_bytes(30, seed=24)).status_code == 413
 
 
+# Scoring the SAME customer many times (e.g. a load test) must not fill the drift
+# window with copies; only distinct customers count.
+def test_drift_window_ignores_repeated_customer(client, sample_customer):
+    service = client.app.state.service
+    repeated = {**sample_customer, "arpu": 337.77}       # a value no other test uses
+    before = len(service._window)
+    for _ in range(30):
+        assert client.post("/api/predict", json=repeated).status_code == 200
+    assert len(service._window) == min(before + 1, service._window_size)
+    assert len(service._window) == len(service._window_keys)
+
+
+# Normal, varied customers from the training population must NOT look like drift.
+def test_live_drift_stable_for_normal_customers(client):
+    service = client.app.state.service
+    service._window.clear()
+    service._window_keys.clear()
+    upload(client, "/api/predict/bulk", csv_bytes(1200, seed=27))
+    body = client.get("/api/drift").json()
+    assert body["enough_data"] is True
+    assert body["overall_status"] == "stable", body["features"][:3]
+
+
 def test_live_drift_detects_tariff_hike_data(client):
     upload(client, "/api/predict/bulk", csv_bytes(1200, seed=25, scenario="tariff_hike"))
     body = client.get("/api/drift").json()

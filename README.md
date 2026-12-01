@@ -70,7 +70,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | ML | Python 3.14, pandas, scikit-learn, XGBoost (`xgboost-cpu`), imbalanced-learn (SMOTE), SHAP, matplotlib |
 | Backend | FastAPI, Pydantic, Uvicorn, prometheus-client, JSON logging |
 | Frontend | React 19, Vite, React Router, Recharts |
-| Testing | pytest (67 tests), Vitest + Testing Library (10), end-to-end script (13 checks) |
+| Testing | pytest (69 tests), Vitest + Testing Library (10), end-to-end script (13 checks) |
 | DevOps | Git, GitHub Actions (SHA-pinned), Docker, Trivy, Helm, Kubernetes, HPA |
 | Cloud | Amazon ECR, Amazon EKS, IAM with GitHub OIDC (no stored keys) |
 | Monitoring | Prometheus, PromQL, Grafana, Alertmanager (kube-prometheus-stack) |
@@ -102,7 +102,7 @@ Tests:
 
 ```bash
 pytest ml/tests -q            # 26 ML tests
-cd backend && pytest -q       # 41 API tests
+cd backend && pytest -q       # 43 API tests
 cd frontend && npm test       # 10 UI tests
 python scripts/e2e_test.py --base-url http://localhost:8088   # 13 end-to-end checks
 ```

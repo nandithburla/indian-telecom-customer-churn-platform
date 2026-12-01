@@ -60,6 +60,7 @@ Short, simple answers to likely questions, grouped by topic.
 | What is data drift? | New input data is distributed differently from the training data. |
 | How do you measure it? | PSI per feature: Σ(new% − old%) × ln(new% / old%). Below 0.1 is stable, 0.1–0.25 moderate, above 0.25 significant. |
 | Does drift mean the model is worse? | No. The tariff-hike data had PSI 4.8 (huge drift), but on its real outcomes PR-AUC was 0.53, better than at training. Only labelled outcomes can show degradation. |
+| Why did the drift alert fire on an idle system? | The old load test sent one customer about 8,500 times, so the drift window held 1,000 copies of it, which looks nothing like the training data (PSI 9.1). Fix: the load test now scores random real customers, and the window keeps only distinct customers. A 2,902-request load test then gave PSI 0.019 (stable). |
 | How do you check real performance? | Upload a CSV with real outcomes to `/api/monitoring/outcomes`. The API compares it with training-time metrics, flags a PR-AUC drop over 0.05, and Prometheus can alert on it. |
 | How does controlled retraining work? | Train a candidate on new labelled data. `promote.py` checks the gate and compares it with production on the same labelled evaluation set. It is promoted only if it isn't worse. Every decision is logged. |
 | How do you roll back? | `python -m ml.training.promote --rollback <version>` for the model, or `helm rollback` for the deployment. |
@@ -106,7 +107,7 @@ Short, simple answers to likely questions, grouped by topic.
 |---|---|
 | How does Prometheus find the API? | Through the ServiceMonitor in the Helm chart, which scrapes `/metrics` on each backend pod every 15 s. |
 | What dashboards are there? | Infrastructure (nodes, pods, CPU, memory, network, restarts, HPA), Application (traffic, latency, errors, availability, endpoints) and ML (predictions, risk mix, operators/circles, probability distribution, model version, drift, live vs training quality). |
-| What alerts? | API down, high error rate, slow responses, crash-looping pods, HPA at max, significant drift, measured performance drop and high-risk spike. None fires on a healthy, idle system. |
+| What alerts? | API down, high error rate, slow responses, crash-looping pods, HPA at max, significant drift, measured performance drop and high-risk spike. None should fire on a healthy, idle system (the drift alert once did, because an old load test repeated one customer; fixed, see section 4). |
 | Counter vs gauge vs histogram? | A counter only goes up (requests). A gauge goes up and down (PSI, model info). A histogram groups values into buckets (latency, probabilities). |
 
 ## 9. AWS (deployed on EKS)

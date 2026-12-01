@@ -114,7 +114,9 @@ tendencies, not sharp boundaries.
   (deciles; very common values such as 0 get their own bin).
 - **PSI** = Σ (new% − train%) × ln(new% / train%) per feature.
   Below 0.10 is stable, 0.10–0.25 is a moderate shift, and above 0.25 is significant.
-- The API keeps the last 1,000 scored customers per pod and publishes PSI to Prometheus.
+- The API keeps the last 1,000 **distinct** scored customers per pod and publishes PSI to Prometheus.
+  Repeats of a customer already in the window are skipped, because the same customer scored many
+  times (for example by a load test) would otherwise look like a change in the incoming data.
 - **Drift is not degradation.** Only labelled outcomes (`POST /api/monitoring/outcomes`) can
   show whether accuracy fell. Example: the tariff-hike data has significant drift (PSI 4.8),
   yet PR-AUC on its real outcomes was 0.533, higher than at training time.

@@ -71,7 +71,7 @@ Response (actual output of model `2.0.0-local` for the body above, lists shorten
 
 Each row contains `customer_id, churn_probability, risk_level, predicted_churn, segment,
 revenue_at_risk, top_risk_factors, recommended_action`. Limits: 10 MB and 25,000 rows. The file
-is processed in memory and never written to disk. Uploaded customers also feed the live drift window.
+is processed in memory and never written to disk. Uploaded customers also feed the live drift window (exact repeats of a customer already in it are skipped).
 
 ### GET `/api/options`
 Valid `operators`, `circles` and `plan_types` (taken from the trained model).

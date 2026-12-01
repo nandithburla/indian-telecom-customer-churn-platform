@@ -18,7 +18,7 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 | Suite | Tests | Result |
 |---|---|---|
 | ML (`ml/tests`) | 26 | ✅ 26 passed |
-| Backend API (`backend/tests`) | 41 | ✅ 41 passed |
+| Backend API (`backend/tests`) | 43 | ✅ 43 passed |
 | Frontend (Vitest + Testing Library) | 10 | ✅ 10 passed |
 | End-to-end, Docker Compose | 13 checks | ✅ 13/13 |
 | End-to-end, Kubernetes (Helm) | 13 checks | ✅ 13/13 |
@@ -42,7 +42,7 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 | Promotion | First promotion; candidate-vs-production comparison; rollback; failed candidates are rejected |
 | SHAP | Explanations merge one-hot columns back into original features and have valid signs |
 
-## Backend tests (41)
+## Backend tests (43)
 
 | Area | What is checked |
 |---|---|
@@ -53,7 +53,7 @@ python scripts/e2e_test.py --base-url http://localhost:8088   # end-to-end, agai
 | Analytics | All analytics endpoints; totals are consistent (risk counts and operator counts add up to all customers) |
 | Model | model-info (simulated flag, gate, ordered thresholds); model-metrics (3 algorithms); model-history |
 | Bulk CSV | JSON and CSV download; bulk equals single prediction; wrong file type 415; missing columns 422; empty file 422; unknown category 422; too many rows 413 |
-| Monitoring | Live drift is significant after tariff-hike data; drift check on a file; outcome evaluation and its Prometheus metric; outcomes without labels → 422; `/metrics` contains app and ML metrics |
+| Monitoring | Live drift is stable for normal customers and significant after tariff-hike data; scoring the same customer 30 times adds it to the drift window only once; drift check on a file; outcome evaluation and its Prometheus metric; outcomes without labels → 422; `/metrics` contains app and ML metrics |
 
 ## Frontend tests (10)
 
@@ -102,7 +102,7 @@ then deployed with `infra/aws/deploy-from-workstation.ps1` (the same Helm steps 
 | metrics-server | ✅ `kubectl top` works; HPA reads CPU |
 | Prometheus targets | ✅ all up: backend 3/3, kubelet, apiserver, coredns, node-exporter, kube-state-metrics, Grafana, Alertmanager |
 | Custom metrics | ✅ `churn_predictions_total`, `churn_probability`, `churn_feature_drift_psi`, `churn_model_info` and others scraped |
-| Alerts | ✅ `ChurnFeatureDriftSignificant` fired after the tariff-hike upload (expected); `Watchdog` firing shows the alert pipeline works |
+| Alerts | ✅ `ChurnFeatureDriftSignificant` fired after the tariff-hike upload (expected); `Watchdog` firing shows the alert pipeline works. **Correction:** the load test that ran afterwards repeated one customer about 8,500 times, which also pushes drift to "significant" (max PSI 9.12 seen later on an idle system). So on EKS this alert's firing cannot be credited to the tariff-hike upload alone. Fixed afterwards, see "Drift window fix" below. |
 | Live UI in a browser | ✅ dashboard and prediction pages render with charts, SHAP and recommendations (`docs/images/eks-*.jpg`) |
 | Mandi-to-Market protection | ✅ `eks:DescribeCluster` on `mandi-eks` returns an **explicit deny** from the admin policy |
 
@@ -113,6 +113,24 @@ Two problems found and solved during the deployment:
    (`iam:GetRole` on the EKS service-linked roles, `eks:DescribeAddonConfiguration`). They are added to
    the policy file. Until that policy version is applied, the node runs in an interim *self-managed*
    node group (`infra/aws/eksctl-nodegroup-interim.yaml`) with the same size and min = max = 1.
+
+### Drift window fix (1 December 2026, tested locally)
+
+**Problem found in the project audit:** on EKS, the idle system showed "significant" drift on all 26
+features (max PSI 9.12) and `ChurnFeatureDriftSignificant` kept firing. Cause: the load-test job sent the
+**same** customer about 8,500 times, so the 1,000-customer drift window held only copies of it.
+
+**Fix:** (1) `k8s/demo/load-test-job.yaml` now scores random real customers (`GET /api/explain/SIM-xxxxxx`);
+(2) the drift window keeps only **distinct** customers (`backend/app/services/model_service.py`).
+
+| Test (local API, production model `e090564`) | Result |
+|---|---|
+| New load-test script, 90 s, 16 threads | ✅ 2,902 requests, 0 failed; window 1,000 customers; drift **stable**, max PSI 0.019 |
+| Old behaviour: the same customer posted 300 times | ✅ window grew by only 1 customer |
+| Tariff-hike CSV uploaded afterwards | ✅ drift **significant**, max PSI 4.79 (`tariff_hike_exposure_pct`, `recharge_amount_change_pct`, …) |
+| Backend tests | ✅ 43 passed (2 new) |
+
+Not yet on EKS: the new backend image has not been deployed, and the running pods still hold the old window.
 
 ## Security scans (Trivy 0.70.0, CI settings)
 

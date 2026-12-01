@@ -91,9 +91,14 @@ Verified locally: every panel query returns data. Two notes:
 | ChurnModelPerformanceDegraded | PR-AUC on labelled outcomes is 0.05+ below training | critical |
 | ChurnHighRiskShareSpike | > 50% of the last 30 min's predictions are High risk (with > 100 predictions) | info |
 
-None of them fires on a healthy, idle system. In local testing they behaved as expected:
+None of them should fire on a healthy, idle system. In testing they behaved as expected:
 - The tariff-hike upload raised the drift alert.
-- The load test, which repeats one high-risk customer, raised the high-risk spike and max-replicas alerts.
+- The load test raised the max-replicas alert.
+- An earlier load test repeated **one** high-risk customer. That raised the high-risk spike alert, but it
+  also filled the drift window with copies of that customer, so drift looked "significant" (max PSI 9.1 on
+  EKS) although nothing had changed. Two fixes (1 December 2026): the load test now scores random real
+  customers, and the drift window keeps only **distinct** customers. Result: 2,902 load-test requests
+  gave a stable drift reading (max PSI 0.019), and the tariff-hike upload still showed significant drift (4.79).
 
 The chart's built-in `Watchdog` alert always fires **on purpose**: it proves the alert pipeline works.
 
@@ -105,7 +110,9 @@ with credentials from a Kubernetes Secret (never in Git).
 ## Drift vs degradation
 
 - **Drift** (`churn_feature_drift_psi`): the inputs look different from the training data.
-  It is computed per pod over the last 1,000 scored customers; dashboards use the maximum over pods.
+  It is computed per pod over the last 1,000 **distinct** scored customers (scoring the same customer
+  again adds nothing); dashboards use the maximum over pods. The window lives in memory, so it starts
+  empty after a pod restart.
 - **Degradation** (`churn_model_live_metric`): measured only from real outcomes via
   `POST /api/monitoring/outcomes`.
 - Drift should trigger an outcome check, not automatic retraining.
