@@ -36,7 +36,7 @@ import xgboost
 from imblearn.over_sampling import SMOTE
 from sklearn.pipeline import Pipeline
 
-from ml import analytics, business, evaluation, reporting, segmentation
+from ml import analytics, business, evaluation, reporting, retention, segmentation
 from ml.data_prep import assert_no_leakage, load_and_clean, split
 from ml.explain import ChurnExplainer
 from ml.features import CATEGORICAL_FEATURES, CIRCLES, INPUT_FEATURES, OPERATORS, PLAN_TYPES, TARGET, FeatureEngineer
@@ -166,6 +166,8 @@ def main():
     importance = explainer.global_importance(X_test.sample(min(1000, len(X_test)), random_state=args.seed))
     segmenter, segment_names, segment_scores, chosen_k = segmentation.fit_segments(df, args.seed)
     scored = score_customers(df, pipeline, thresholds, segmenter, segment_names, horizon)
+    network = retention.network_by_circle(df)
+    scored = retention.add_retention_columns(scored, explainer.shap_frame(df[INPUT_FEATURES]), network)
     segment_profiles = segmentation.profile(df, scored["segment"], TARGET)
     reference = drift.build_reference_profile(X_train)
 
@@ -175,6 +177,7 @@ def main():
                                              tariff_scored["risk_level"], drift.compare(reference, tariff_df))
     analytics_data = analytics.build_all(scored, decision_threshold, horizon, segment_profiles,
                                          segment_scores, chosen_k, tariff_section)
+    analytics_data["network_by_circle"] = network
 
     version = os.getenv("MODEL_VERSION") or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     comparison = [{k: v for k, v in r.items() if k not in ("pipeline", "val_probabilities")} for r in results]
@@ -214,7 +217,8 @@ def main():
     (out / "reference_profile.json").write_text(json.dumps(reference))
     (out / "analytics.json").write_text(json.dumps(analytics_data, indent=2, default=str))
     keep = ["customer_id"] + INPUT_FEATURES + [TARGET, "activity_status", "churn_probability",
-                                               "risk_level", "segment", "revenue_at_risk"]
+                                               "risk_level", "segment", "revenue_at_risk",
+                                               "main_reason", "first_action", "evidence", "other_reasons"]
     scored[keep].to_csv(out / "customer_base.csv.gz", index=False, compression="gzip")
     background.to_csv(out / "background.csv", index=False)
     # Fixed labelled evaluation set: lets promote.py compare candidate and production fairly.

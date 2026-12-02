@@ -109,6 +109,26 @@ describe("Churn Retention app", () => {
     expect(postedBody()).toMatchObject({ operator: "Airtel", tenure_months: 60 });
   });
 
+  it("filters existing customers by region and shows why customers there are at risk", async () => {
+    const reasons = (circle) => ({ circle, risk: "High", customers: 120, revenue_at_risk: 900000,
+      network: circle ? { network_status: "worse" } : null, reasons: [{ reason: "Network problems", customers: 22, share: 0.18,
+        rest_of_india_share: circle ? 0.05 : null, clear_difference: Boolean(circle), typical_action: "Escalate call drops" }] });
+    mockApi({ "/api/options": { ...OPTIONS, circles: ["Kerala", "Jammu & Kashmir"] },
+      "/api/analytics/retention?risk=High": reasons(null),
+      "/api/analytics/retention?risk=High&circle=Jammu+%26+Kashmir": reasons("Jammu & Kashmir"),
+      "/api/customers": { total: 1, offset: 0, limit: 10, customers: [{ customer_id: "SIM-000001", operator: "Jio", circle: "Jammu & Kashmir",
+        churn_probability: 0.8, risk_level: "High", revenue_at_risk: 9000, main_reason: "Network problems", first_action: "Escalate weak signal",
+        evidence: "signal -110 dBm", other_reasons: "Late recharge" }] } });
+    renderAt("/explain");
+    expect(await screen.findByText(/at risk: All India/)).toBeInTheDocument();
+    await screen.findByRole("option", { name: "Jammu & Kashmir" });
+    await userEvent.selectOptions(screen.getByLabelText("Region"), "Jammu & Kashmir");
+    expect(await screen.findByText("clearly different")).toBeInTheDocument();
+    expect(await screen.findByText("Escalate weak signal")).toBeInTheDocument();
+    expect(screen.getByText("Also: Late recharge")).toBeInTheDocument();
+    expect(globalThis.fetch.mock.calls.some(([url]) => url.startsWith("/api/customers") && url.includes("circle=Jammu+%26+Kashmir"))).toBe(true);
+  });
+
   it("shows validation errors from the API on the prediction page", async () => {
     mockApi({ "/api/predict": new Error("Unknown operator value(s): FakeTel") });
     renderAt("/predict");

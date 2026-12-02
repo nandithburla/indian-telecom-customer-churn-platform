@@ -51,7 +51,9 @@ Short, simple answers to likely questions, grouped by topic.
 | Top features? | Usage change, days since last recharge, recharge amount change, inactive days, activity ratio, internet speed. |
 | How does segmentation work? | K-Means on scaled behaviour features. k = 3 to 6 was tested and k = 3 had the best silhouette score (0.17): Regular, Heavy data users, High-value. A score of 0.17 means the groups overlap; they describe tendencies. |
 | Revenue at risk? | Monthly ARPU × 12 months × churn probability. Twelve months is an assumed planning horizon. It is expected exposure, not guaranteed loss. |
-| How are recommendations made? | Transparent rules. For example, network issues among the top SHAP reasons lead to a network complaint follow-up, a late recharge to a reminder, and High risk with high ARPU to an urgent retention review. Their effect has not been measured; that would need an A/B test. |
+| How are recommendations made? | Transparent rules. SHAP values are added up into 9 reasons; a reason counts only if the customer's own values confirm it. The strongest reason gives the first action, written with the customer's numbers, plan and region; the risk level decides who contacts them. Their effect has not been measured; that would need an A/B test. |
+| Do all high-risk customers get the same advice? | No. The first version did show the same first action for all 20 top customers, because the rules had a fixed order. Now 1,831 high-risk customers get 40 different first actions, the most common for 9% of them. The reasons can still repeat: SIM inactivity really is the main reason for 47% of them. |
+| Are retention reasons different per region? | Where the data supports it. In Jammu & Kashmir network problems are the main reason for 18% of high-risk customers, against 5% elsewhere, so the action is to escalate to the network team. Only differences that pass a strict statistical check are marked, because small gaps can be chance. The data is simulated. |
 
 ## 4. Drift, monitoring of the model, retraining
 

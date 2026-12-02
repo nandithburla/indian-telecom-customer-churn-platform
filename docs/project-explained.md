@@ -61,12 +61,12 @@ ML is the core; DevOps makes it reliable, repeatable and observable.
 
 ## 3. Categories and file counts
 
-The repository holds **148 files** (counted with `git ls-files`, including this one). Generated files such as the dataset
+The repository holds **149 files** (counted with `git ls-files`, including this one). Generated files such as the dataset
 CSVs and the trained model files are **not** committed; they are recreated by the pipeline.
 
 | # | Category | Folder | Files | Main languages / tools |
 |---|---|---|---|---|
-| 1 | Machine learning core | `ml/` | 23 | Python, scikit-learn, XGBoost, SHAP, imbalanced-learn |
+| 1 | Machine learning core | `ml/` | 24 | Python, scikit-learn, XGBoost, SHAP, imbalanced-learn |
 | 2 | Backend API | `backend/` | 26 | Python, FastAPI, Pydantic, Prometheus client |
 | 3 | Frontend website | `frontend/` | 30 | React, Vite, Recharts, Nginx |
 | 4 | Kubernetes and Helm | `helm/`, `k8s/` | 11 | YAML, Helm charts |
@@ -82,8 +82,8 @@ CSVs and the trained model files are **not** committed; they are recreated by th
 By file type: 47 Python, 13 React (JSX), 6 JavaScript, 17 YAML, 11 JSON, 6 PowerShell, 16 Markdown,
 14 images, plus Dockerfiles, CSS, HTML and config files.
 
-Tests live inside their areas: `ml/tests/` (27 tests), `backend/tests/` (43 tests),
-`frontend/src/test/` (14 tests) and `scripts/e2e_test.py` (13 end-to-end checks).
+Tests live inside their areas: `ml/tests/` (31 tests), `backend/tests/` (47 tests),
+`frontend/src/test/` (15 tests) and `scripts/e2e_test.py` (13 end-to-end checks).
 
 ---
 
@@ -148,8 +148,8 @@ trustworthy). This is stated openly: the result shows the method works, not real
 - **PSI:** compares the shape of new data with training data per feature.
   Below 0.10 stable, 0.10–0.25 moderate, above 0.25 significant change.
 - **Revenue at risk:** monthly ARPU (average monthly spend) × 12 months × churn probability.
-- **Recommendations:** 9 transparent rules (for example "late recharge → recharge reminder") that fire
-  only if that factor is among the customer's top SHAP risk factors or the risk is High.
+- **Recommendations:** SHAP values are grouped into 9 reasons (for example "Late recharge"). The strongest reason that the
+  customer's own values confirm gives the first action; plan, spend, region and risk level shape the rest.
 
 ### 4.4 The churn definition (the label)
 
@@ -161,7 +161,7 @@ columns used to build the label are never given to the model (no data leakage = 
 
 ## 5. Category by category: every file explained
 
-### 5.1 Machine learning core — `ml/` (23 files)
+### 5.1 Machine learning core — `ml/` (24 files)
 
 | File | Role | Key functions | Connects to |
 |---|---|---|---|
@@ -172,7 +172,8 @@ columns used to build the label are never given to the model (no data leakage = 
 | `evaluation.py` | Metrics and thresholds | `compute_metrics()`, `best_f1_threshold()`, `risk_thresholds()`, `risk_level()`, `curve_points()` | `train.py`, backend |
 | `explain.py` | SHAP explanations | class `ChurnExplainer`: `shap_frame()`, `global_importance()`, `explain_one()` | `train.py`, backend `ModelService` |
 | `segmentation.py` | K-Means customer groups | `fit_segments()` (tries k = 3–6), `_name_clusters()`, `assign()`, `profile()` | `train.py`, backend |
-| `business.py` | Revenue at risk and retention actions | `revenue_at_risk()`, `RULES` (9 rules), `recommend()` | `train.py`, backend |
+| `business.py` | Revenue at risk | `revenue_at_risk()` | `train.py`, backend |
+| `retention.py` | Personal retention actions and the reasons per region | `REASONS` (9), `ranked_reasons()`, `recommend()`, `network_by_circle()`, `region_summary()` | `train.py`, backend |
 | `analytics.py` | Pre-computes every dashboard number | `overview()`, `behaviour()`, `revenue_risk()`, `tariff_impact()`, `build_all()` | Output `analytics.json` → backend → frontend |
 | `monitoring/drift.py` | PSI drift detection | `build_reference_profile()` (training shape), `compare()` (new vs training), `status()` | `train.py`, backend live drift |
 | `registry.py` | Model versioning | `registry_dir()`, `append_history()`, `install_version()`, `production_metadata()` | `train.py`, `promote.py` |
@@ -180,7 +181,7 @@ columns used to build the label are never given to the model (no data leakage = 
 | `training/train.py` | **Main training program** (9 steps) | `compare_candidates()`, `select_best()`, `check_gate()`, `score_customers()`, `main()` | Uses all of the above; writes `models/registry/<version>/` |
 | `training/promote.py` | Controlled promotion to production | `score_model()`, `decide()` (candidate must not be worse than production), `main()`, rollback option | Copies the approved version to `models/` |
 | `tests/test_dataset.py` | 12 tests: columns, ranges, churn rate, label rule, data issues | – | `generate_dataset.py`, `data_prep.py` |
-| `tests/test_components.py` | 10 tests: features, PSI, thresholds, segments, rules, no duplicate reminder | – | Individual ML modules |
+| `tests/test_components.py` | 14 tests: features, PSI, thresholds, retention actions, regions | – | Individual ML modules |
 | `tests/test_training.py` | 5 tests: full training run, gate, promotion, rollback | – | `train.py`, `promote.py` |
 | `tests/conftest.py` | Shared test setup (small dataset) | fixtures | All ML tests |
 | `requirements.txt` | Exact Python package versions | – | CI and local setup |
@@ -199,7 +200,7 @@ columns used to build the label are never given to the model (no data leakage = 
 | `app/services/model_service.py` | **The brain of the API**: holds the model and all ML files in memory | `predict_one()`, `predict_bulk()`, `explain_customer()`, `list_customers()`, `_remember()` (live drift window of 1,000 distinct customers), `update_live_drift()`, `drift_check()`, `evaluate_outcomes()`, `model_info()` | Uses `ml/` code + `models/` files |
 | `app/api/routes/predict.py` | Single and bulk prediction | `POST /api/predict`, `POST /api/predict/bulk`, `GET /api/options` | `ModelService`, metrics |
 | `app/api/routes/customers.py` | Existing customers | `GET /api/customers`, `GET /api/customers/{id}`, `GET /api/explain/{id}` | `ModelService` |
-| `app/api/routes/analytics.py` | Dashboard data (7 endpoints) | `/api/analytics/overview`, `/operators`, `/circles`, `/segments`, `/revenue-risk`, `/behaviour`, `/tariff-impact` | `analytics.json` |
+| `app/api/routes/analytics.py` | Dashboard data (8 endpoints) | `/api/analytics/overview`, `/operators`, `/circles`, `/segments`, `/revenue-risk`, `/behaviour`, `/retention`, `/tariff-impact` | `analytics.json` |
 | `app/api/routes/model.py` | Model information | `/api/model-info`, `/api/model-metrics`, `/api/model-history` | `model_metadata.json` |
 | `app/api/routes/monitoring.py` | Drift and real-outcome checks | `GET /api/drift`, `POST /api/drift/check`, `POST /api/monitoring/outcomes`, `GET /api/monitoring/performance` | `ModelService`, metrics |
 | `app/api/routes/health.py` | Health checks for Kubernetes | `/api/health/live` (process alive), `/api/health/ready` (model loaded) | Kubernetes probes |
@@ -208,14 +209,14 @@ columns used to build the label are never given to the model (no data leakage = 
 | `app/core/config.py` | Settings from environment variables | class `Settings` (model folder, upload limits, drift window) | `main.py` |
 | `app/core/logging.py` | JSON logs (machine-readable lines) | `JsonFormatter`, `configure_logging()` | `main.py` |
 | `app/monitoring/metrics.py` | Prometheus metrics | 12 metrics (requests, latency, predictions, probability, drift PSI, model info, live quality…), `track_requests()` | `/metrics` → Prometheus |
-| `tests/test_api.py` | 19 test functions (health, prediction, validation, analytics, model) | – | Whole API |
+| `tests/test_api.py` | 22 test functions (health, prediction, validation, analytics, model) | – | Whole API |
 | `tests/test_uploads_and_monitoring.py` | 14 test functions (bulk CSV, drift, outcomes, metrics) | – | Whole API |
 | `tests/conftest.py` | Test client and sample customer | fixtures | Tests |
 | `Dockerfile` | Builds the backend image (Python 3.14 slim, non-root, pip removed, model copied in) | – | CI, ECR |
 | `requirements.txt`, `requirements-dev.txt` | Package versions (run / test) | – | Docker, CI |
 | 7 × `__init__.py` | Python packages | – | – |
 
-**22 API endpoints** plus `/metrics`. Swagger page (automatic API documentation) at `/docs`.
+**23 API endpoints** plus `/metrics`. Swagger page (automatic API documentation) at `/docs`.
 
 ### 5.3 Frontend website — `frontend/` (26 files)
 
@@ -226,7 +227,7 @@ columns used to build the label are never given to the model (no data leakage = 
 | `src/pages/HomePage.jsx` | **Start here**: what the platform does, live numbers, 4-step how-it-works, one-click examples, glossary | `/api/analytics/overview` |
 | `src/pages/DashboardPage.jsx` | Overview dashboard: plain KPIs, how the numbers fit together, risk donut, chance-of-leaving chart, operators, what happened to customers | `/api/analytics/overview` |
 | `src/pages/PredictPage.jsx` | Check one customer: one-click examples, load by ID, form → prediction (scrolls to the answer) | `/api/options`, `/api/predict`, `/api/customers/{id}` |
-| `src/pages/ExplainPage.jsx` | Explain existing customers: risk filter, list → reasons, actions, real outcome | `/api/customers`, `/api/explain/{id}` |
+| `src/pages/ExplainPage.jsx` | Explain existing customers: risk, region and reason filters, reasons per region, list → actions, real outcome | `/api/analytics/retention`, `/api/customers`, `/api/explain/{id}` |
 | `src/pages/AnalyticsPage.jsx` | Customer insights, 5 tabs (regions, customer groups, warning signs, money at risk, price increase), each with a takeaway | `/api/analytics/*` |
 | `src/pages/BulkPage.jsx` | Score many customers: download a sample CSV, upload, summary, results download | `/api/predict/bulk` |
 | `src/pages/ModelPage.jsx` | How good is the model?: plain summary (leavers caught, correct alerts, right/wrong table, how it was chosen) + collapsible technical details | `/api/model-*`, `/api/drift` |
@@ -297,8 +298,8 @@ columns used to build the label are never given to the model (no data leakage = 
 
 | Job | What it does |
 |---|---|
-| 1. `backend-and-model` | Generates the datasets, runs 27 ML tests, trains the 18 models with the quality gate, promotes the model, runs 43 API tests |
-| 2. `frontend` | Installs packages, 14 frontend tests, production build |
+| 1. `backend-and-model` | Generates the datasets, runs 31 ML tests, trains the 18 models with the quality gate, promotes the model, 47 API tests |
+| 2. `frontend` | Installs packages, 15 frontend tests, production build |
 | 3. `build-and-scan` | Builds both Docker images, **Trivy** (security scanner) report + gate (fails on CRITICAL problems that have a fix) |
 | 4. `deploy` | OIDC login to AWS, push images to **ECR** (image store), `helm upgrade --atomic` (auto-undo on failure), checks the live model version |
 
@@ -368,7 +369,7 @@ registry: models/registry/<git commit>/ ─► promote.py ─► models/ (produc
    - `segmentation.assign()` gives the K-Means **segment**;
    - `business.revenue_at_risk()` computes the **₹ at risk**;
    - `ChurnExplainer.explain_one()` computes **SHAP** reasons;
-   - `business.recommend()` picks **actions**;
+   - `retention.recommend()` picks **actions**;
    - `_remember()` adds the customer to the live **drift window**.
 5. `metrics.py` counts the prediction for Prometheus.
 6. The JSON answer goes back; `PredictionResult.jsx` shows it.
@@ -447,8 +448,8 @@ monitoring/ ──► Prometheus rules + Grafana dashboards (installed with helm
 | High-risk customers | 1,831 (9.2%) |
 | Revenue at risk | ₹1.51 crore (12-month expected) |
 | Tariff-hike drift | PSI 4.8 = significant; churn 18.3% → 23.3% |
-| API endpoints | 22 + `/metrics` |
-| Tests | 27 ML + 43 API + 14 frontend + 13 end-to-end |
+| API endpoints | 23 + `/metrics` |
+| Tests | 31 ML + 47 API + 15 frontend + 13 end-to-end |
 | Alert rules / dashboards | 8 / 3 |
 | Load test on EKS | 8,216 requests, 0 failed, backend 2 → 3 pods |
 

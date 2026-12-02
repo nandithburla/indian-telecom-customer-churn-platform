@@ -104,6 +104,7 @@ def test_options(client):
     ("/api/analytics/revenue-risk", "top_customers"),
     ("/api/analytics/behaviour", "network"),
     ("/api/analytics/tariff-impact", "drift"),
+    ("/api/analytics/retention", "reasons"),
 ])
 def test_analytics_endpoints(client, path, key):
     response = client.get(path)
@@ -142,3 +143,27 @@ def test_metrics_endpoint(client, sample_customer):
     for name in ("churn_predictions_total", "http_requests_total", "churn_model_info", "churn_model_training_metric"):
         assert name in text
     assert 'route="/api/predict"' in text
+
+
+# ---------- region filter and retention reasons ----------
+
+def test_customers_can_be_filtered_by_region_and_reason(client):
+    body = client.get("/api/customers", params={"circle": "Jammu & Kashmir", "reason": "Network problems", "limit": 20}).json()
+    assert body["total"] > 0
+    assert all(c["circle"] == "Jammu & Kashmir" and c["main_reason"] == "Network problems" for c in body["customers"])
+
+
+def test_region_retention_compares_with_rest_of_india(client):
+    body = client.get("/api/analytics/retention", params={"circle": "Kerala", "risk": "High"}).json()
+    assert sum(r["customers"] for r in body["reasons"]) == body["customers"] > 0
+    assert body["network"]["network_status"] in ("worse", "average", "better")
+    assert client.get("/api/analytics/retention", params={"circle": "Atlantis"}).status_code == 404
+
+
+# The list and the detail page must agree, and high-risk customers must not all get the same advice.
+def test_first_action_matches_detail_and_varies(client):
+    customers = client.get("/api/customers?risk=High&limit=50").json()["customers"]
+    detail = client.get(f"/api/explain/{customers[0]['customer_id']}").json()["recommendations"][0]
+    assert detail["action"] == customers[0]["first_action"] and detail["reason"] == customers[0]["evidence"]
+    assert detail["contact"]
+    assert len({c["first_action"] for c in customers}) >= 5

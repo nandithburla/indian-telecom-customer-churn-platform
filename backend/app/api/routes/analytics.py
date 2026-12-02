@@ -1,6 +1,8 @@
 """Analytics endpoints. Data is pre-computed at training time from the scored customer base."""
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.dependencies import get_service
 from app.services.model_service import ModelService
@@ -33,6 +35,16 @@ def segments(service: ModelService = Depends(get_service)):
 @router.get("/revenue-risk")
 def revenue_risk(service: ModelService = Depends(get_service)):
     return service.analytics["revenue_risk"]
+
+
+# Reasons and typical actions for one telecom circle and risk level, compared with the rest of India.
+@router.get("/retention")
+def region_retention(circle: str | None = None, risk: Literal["Low", "Medium", "High"] | None = None,
+                     service: ModelService = Depends(get_service)):
+    try:
+        return service.region_retention(circle, risk)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=f"Unknown circle {circle}") from error
 
 
 # Recharge, usage, network quality and complaint analysis.

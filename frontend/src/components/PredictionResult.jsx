@@ -83,12 +83,13 @@ export default function PredictionResult({ result, actualOutcome }) {
         </Card>
 
         <Card title="What should the retention team do?"
-          subtitle="Suggested actions based on this customer's own risk factors. Their effect has not been measured yet.">
+          subtitle="Ordered by what raises this customer's risk most. The effect of these suggestions has not been measured yet.">
           <ol className="recommendations">
             {result.recommendations.map((r) => (
               <li key={r.action} className={`rec rec-${r.priority.toLowerCase()}`}>
                 <div className="rec-head"><strong>{r.action}</strong><span className={`priority priority-${r.priority.toLowerCase()}`}>{r.priority}</span></div>
                 <span className="muted">{r.reason}</span>
+                {r.contact && <span className="rec-contact">{r.contact}{r.based_on && ` · reason: ${r.based_on}`}</span>}
               </li>
             ))}
           </ol>

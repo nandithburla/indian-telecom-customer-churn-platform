@@ -70,7 +70,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | ML | Python 3.14, pandas, scikit-learn, XGBoost (`xgboost-cpu`), imbalanced-learn (SMOTE), SHAP, matplotlib |
 | Backend | FastAPI, Pydantic, Uvicorn, prometheus-client, JSON logging |
 | Frontend | React 19, Vite, React Router, Recharts |
-| Testing | pytest (70 tests), Vitest + Testing Library (14), end-to-end script (13 checks) |
+| Testing | pytest (78 tests), Vitest + Testing Library (15), end-to-end script (13 checks) |
 | DevOps | Git, GitHub Actions (SHA-pinned), Docker, Trivy, Helm, Kubernetes, HPA |
 | Cloud | Amazon ECR, Amazon EKS, IAM with GitHub OIDC (no stored keys) |
 | Monitoring | Prometheus, PromQL, Grafana, Alertmanager (kube-prometheus-stack) |
@@ -101,8 +101,8 @@ kubectl --context docker-desktop -n churn-platform port-forward svc/frontend 808
 Tests:
 
 ```bash
-pytest ml/tests -q            # 27 ML tests
-cd backend && pytest -q       # 43 API tests
+pytest ml/tests -q            # 31 ML tests
+cd backend && pytest -q       # 47 API tests
 cd frontend && npm test       # 10 UI tests
 python scripts/e2e_test.py --base-url http://localhost:8088   # 13 end-to-end checks
 ```
@@ -120,7 +120,7 @@ technical word has an ⓘ tooltip with a 2–4 word meaning (glossary in `fronte
 1. **Start here:** what the platform does, live headline numbers, how it works in 4 steps, one-click examples, glossary.
 2. **Overview dashboard:** customers, who left, who is flagged, high risk, revenue at risk, how the numbers fit together.
 3. **Check one customer:** pick an example or load an ID → verdict in words, reasons (SHAP), suggested actions.
-4. **Explain existing customers:** riskiest customers first; reasons, actions and what really happened.
+4. **Explain existing customers:** filter by risk, region and main reason; why customers there leave (vs the rest of India); personal actions and what really happened.
 5. **Score many customers:** download a sample CSV, upload, summary, results download.
 6. **Customer insights:** regions, customer groups (K-Means), warning signs, money at risk, price-increase scenario.
 7. **How good is the model?:** leavers caught, correct alerts, right/wrong table, how the model was chosen; full

@@ -57,7 +57,8 @@ Response (actual output of model `2.0.0-local` for the body above, lists shorten
     "note": "Contributions show how each feature moved THIS prediction according to the model. They explain the model's reasoning, not proven causes of churn."
   },
   "recommendations": [{"action": "No special action. Keep regular engagement.",
-                       "reason": "No strong risk factor matched a retention rule.", "priority": "Low", "based_on": null}],
+                       "reason": "No single factor stands out for this customer.", "priority": "Low",
+                       "contact": "No contact needed", "based_on": "No single clear reason"}],
   "model_version": "2.0.0-local"
 }
 ```
@@ -80,7 +81,7 @@ Valid `operators`, `circles` and `plan_types` (taken from the trained model).
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/customers?risk=High&operator=Jio&limit=25&offset=0` | Customers sorted by revenue at risk |
+| GET | `/api/customers?risk=High&operator=Jio&circle=Kerala&reason=Late%20recharge&limit=25&offset=0` | Customers sorted by revenue at risk, with main reason, first action and evidence (all filters optional) |
 | GET | `/api/customers/{customer_id}` | Input features + actual (simulated) outcome |
 | GET | `/api/explain/{customer_id}` | Prediction + SHAP explanation + recommendations for that customer |
 
@@ -91,6 +92,7 @@ Valid `operators`, `circles` and `plan_types` (taken from the trained model).
 | GET | `/api/analytics/overview` | KPIs, risk distribution, probability histogram, activity status, operators |
 | GET | `/api/analytics/operators` | Per operator: customers, churn rate, avg probability, high risk, revenue at risk |
 | GET | `/api/analytics/circles` | Circle-wise and state-wise churn |
+| GET | `/api/analytics/retention?circle=Kerala&risk=High` | Main reasons and typical first actions for a region and risk level, compared with the rest of India (unknown circle → 404) |
 | GET | `/api/analytics/segments` | K-Means profiles, chosen k and silhouette scores |
 | GET | `/api/analytics/revenue-risk` | Formula, total, by risk/operator/segment, top 25 customers |
 | GET | `/api/analytics/behaviour` | Churn by recharge, usage, network and complaint ranges, plus plan types |

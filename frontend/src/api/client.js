@@ -32,12 +32,17 @@ const postFile = (path, file) => {
   return request(path, { method: "POST", body: form });
 };
 
+// { risk: "High", circle: "" } -> "risk=High"
+const query = (params) =>
+  new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v !== undefined)).toString();
+
 export const api = {
   options: () => request("/options"),
   predict: (customer) => postJson("/predict", customer),
   predictBulk: (file) => postFile("/predict/bulk", file),
-  customers: ({ risk = "", limit = 25, offset = 0 } = {}) =>
-    request(`/customers?limit=${limit}&offset=${offset}${risk ? `&risk=${risk}` : ""}`),
+  // Empty filters are left out of the URL; names such as "Jammu & Kashmir" are encoded safely.
+  customers: ({ limit = 25, offset = 0, ...filters } = {}) => request(`/customers?${query({ limit, offset, ...filters })}`),
+  retention: (filters) => request(`/analytics/retention?${query(filters)}`),
   customer: (id) => request(`/customers/${encodeURIComponent(id)}`),
   explain: (id) => request(`/explain/${encodeURIComponent(id)}`),
   overview: () => request("/analytics/overview"),

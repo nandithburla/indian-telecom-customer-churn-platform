@@ -103,10 +103,17 @@ tendencies, not sharp boundaries.
 - **Revenue at risk** = monthly ARPU × 12 months × churn probability. Twelve months is a
   planning-horizon assumption (`REVENUE_HORIZON_MONTHS`), not a measured customer lifetime.
   It is an expected exposure, not guaranteed lost revenue.
-- **Recommendations:** transparent rules that fire when a related feature is among the
-  customer's top risk-increasing SHAP factors, or when the customer is High risk. Examples:
-  network issues lead to a network complaint follow-up, a late recharge to a recharge reminder,
-  and High risk with ARPU ≥ ₹500 to an urgent priority review. Their effect on churn has **not** been measured.
+- **Recommendations** (`ml/retention.py`): SHAP values are added up into 9 reasons (late recharge, spending
+  less, price increase, usage dropping, SIM inactive, network problems, complaints, second SIM, new customer).
+  A reason is used only if it raises this customer's risk **and** the customer's own values confirm it. Reasons are
+  ordered by influence, so the first action differs per customer. The text uses the customer's values, plan type,
+  spend and region; the risk level decides the contact (senior agent, agent, message, or app only).
+  Their effect on churn has **not** been measured.
+- **Regions:** each circle's network score is compared with the rest of India (z-test, |z| ≥ 3). Network problems in a
+  "worse" circle go to the network team; elsewhere the customer's own phone, SIM and location are checked. The main
+  reasons per circle and risk level are compared the same way (and need at least 5 expected customers), because
+  hundreds of comparisons would otherwise show chance differences. In the simulation only network quality depends on
+  the circle, so most clear differences concern the network; a few others may still be chance.
 
 ## 12. Drift and performance monitoring (`ml/monitoring/drift.py`)
 

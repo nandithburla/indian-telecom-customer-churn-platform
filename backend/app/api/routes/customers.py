@@ -14,9 +14,10 @@ router = APIRouter(tags=["customers"])
 # GET /api/customers: a page of customers, highest revenue at risk first.
 @router.get("/customers")
 def list_customers(risk: Literal["Low", "Medium", "High"] | None = None, operator: str | None = None,
+                   circle: str | None = None, reason: str | None = None,
                    limit: int = Query(25, ge=1, le=200), offset: int = Query(0, ge=0),
                    service: ModelService = Depends(get_service)):
-    return service.list_customers(risk, operator, limit, offset)
+    return service.list_customers(risk, operator, circle, reason, limit, offset)
 
 
 @router.get("/customers/{customer_id}")

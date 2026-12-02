@@ -51,7 +51,8 @@ class Recommendation(BaseModel):
     action: str
     reason: str
     priority: str
-    based_on: str | None = None
+    contact: str | None = None      # how to reach the customer (depends on risk level and spend)
+    based_on: str | None = None     # the reason behind the action (see ml/retention.py)
 
 
 class Explanation(BaseModel):

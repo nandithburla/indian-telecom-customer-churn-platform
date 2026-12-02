@@ -56,14 +56,15 @@ indian-telecom-customer-churn-platform/
 │   ├── evaluation.py             Metrics, PR-AUC, thresholds from validation, curves
 │   ├── explain.py                SHAP explanations (per customer and global)
 │   ├── segmentation.py           K-Means segments with silhouette-based k
-│   ├── business.py               Revenue at risk + rule-based recommendations
+│   ├── business.py               Revenue at risk
+│   ├── retention.py              Personal retention actions + reasons per region
 │   ├── analytics.py              Dashboard analytics from the scored customer base
 │   ├── reporting.py              EDA and evaluation charts
 │   ├── registry.py               Model versions, artifacts, evaluation history
 │   ├── monitoring/drift.py       PSI drift detection
 │   ├── training/train.py         Train, compare, evaluate, gate, save candidate
 │   ├── training/promote.py       Controlled promotion and rollback
-│   └── tests/                    27 ML tests
+│   └── tests/                    31 ML tests
 ├── backend/                      FastAPI application
 │   ├── app/api/routes/           health, predict, customers, analytics, model, monitoring
 │   ├── app/services/model_service.py   All ML logic used by the API

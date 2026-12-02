@@ -14,7 +14,7 @@ import joblib
 import pandas as pd
 from sklearn.metrics import average_precision_score, precision_score, recall_score, roc_auc_score
 
-from ml import business, evaluation, segmentation
+from ml import business, evaluation, retention, segmentation
 from ml.data_prep import validate
 from ml.explain import ChurnExplainer
 from ml.features import INPUT_FEATURES, NUMERIC_FEATURES, TARGET, add_engineered_features
@@ -48,6 +48,7 @@ class ModelService:
         self.thresholds = self.metadata["thresholds"]
         self.categories = self.metadata["categories"]
         self.segment_names = {int(k): v for k, v in self.metadata["segment_names"].items()}
+        self.network = self.analytics["network_by_circle"]     # network quality of each circle vs the rest of India
         self.horizon = horizon_months
 
         # Live drift: the most recent DISTINCT scored customers, protected by a lock because
@@ -96,7 +97,9 @@ class ModelService:
         scored = self._score(frame).iloc[0]
         explanation = self.explainer.explain_one(frame)
         values = {f["feature"]: f["value"] for f in explanation["all_contributions"]}
-        recommendations = business.recommend(values, explanation["increasing"], scored["risk_level"], customer.get("arpu"))
+        contributions = {f["feature"]: f["contribution"] for f in explanation["all_contributions"]}
+        recommendations = retention.recommend(values, contributions, scored["risk_level"], customer.get("arpu"),
+                                              self.network.get(customer.get("circle")))
         self._remember(frame)
         return {
             "customer_id": customer.get("customer_id"),
@@ -128,8 +131,8 @@ class ModelService:
             row = contributions.iloc[i]
             top = row[row > 0].sort_values(ascending=False).head(3)
             reasons.append("; ".join(top.index))
-            increasing = [{"feature": f, "contribution": float(c)} for f, c in top.items()]
-            first = business.recommend(values, increasing, scored["risk_level"].iloc[i], frame["arpu"].iloc[i])[0]
+            first = retention.recommend(values, row.to_dict(), scored["risk_level"].iloc[i], frame["arpu"].iloc[i],
+                                        self.network.get(values.get("circle")))[0]
             actions.append(first["action"])
         result = pd.concat([frame[["customer_id"]] if "customer_id" in frame else pd.DataFrame(
             {"customer_id": [f"row-{i + 1}" for i in range(len(frame))]}), scored], axis=1)
@@ -140,18 +143,30 @@ class ModelService:
 
     # ---------- existing customers (from the scored customer base) ----------
 
-    def list_customers(self, risk: str | None, operator: str | None, limit: int, offset: int) -> dict:
+    def list_customers(self, risk: str | None, operator: str | None, circle: str | None, reason: str | None,
+                       limit: int, offset: int) -> dict:
         frame = self.customers
         if risk:
             frame = frame[frame["risk_level"] == risk]
         if operator:
             frame = frame[frame["operator"] == operator]
+        if circle:
+            frame = frame[frame["circle"] == circle]
+        if reason:
+            frame = frame[frame["main_reason"] == reason]
         frame = frame.sort_values("revenue_at_risk", ascending=False)
         columns = ["customer_id", "operator", "circle", "plan_type", "arpu", "churn_probability",
-                   "risk_level", "segment", "revenue_at_risk"]
+                   "risk_level", "segment", "revenue_at_risk",
+                   "main_reason", "first_action", "evidence", "other_reasons"]
         page = frame.iloc[offset:offset + limit][columns]
         return {"total": int(len(frame)), "offset": offset, "limit": limit,
                 "customers": json.loads(page.to_json(orient="records"))}
+
+    # Why customers of one circle (or all India) and risk level are at risk, and what helps most there.
+    def region_retention(self, circle: str | None, risk: str | None) -> dict:
+        if circle and circle not in self.categories["circle"]:
+            raise KeyError(circle)
+        return {**retention.region_summary(self.customers, circle, risk), "network": self.network.get(circle)}
 
     def get_customer(self, customer_id: str) -> dict:
         if customer_id not in self.customers.index:
