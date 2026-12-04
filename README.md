@@ -14,17 +14,22 @@
 [![Amazon EKS](https://img.shields.io/badge/Cloud-Amazon%20EKS%20%2B%20ECR-FF9900?logo=amazonaws&logoColor=white)](https://aws.amazon.com/eks/)
 [![Prometheus](https://img.shields.io/badge/Monitoring-Prometheus%20%2B%20Grafana-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
 
-**[Live demo](http://ac7659da2fb5046f4b7cba8b385f4b79-776332094.eu-north-1.elb.amazonaws.com)** ·
-**[API docs (Swagger)](http://ac7659da2fb5046f4b7cba8b385f4b79-776332094.eu-north-1.elb.amazonaws.com/docs)** ·
+**[Screenshots of every page](#all-platform-screenshots)** ·
+**[Run it locally](#quick-start)** ·
 **[Pipeline runs](https://github.com/nandithburla/indian-telecom-customer-churn-platform/actions)** ·
 **[Full walk-through](docs/project-explained.md)**
-
-<sub>The live demo runs on an AWS EKS cluster that is switched off when it is not needed, to save cost.
-If the link does not open, the cluster is stopped; every page is shown in the screenshots below.</sub>
 
 ![Start page](docs/images/start-page.jpg)
 
 </div>
+
+> [!IMPORTANT]
+> **The live demo is offline.** The platform was deployed and tested on AWS EKS (CI/CD deploy, load
+> test, autoscaling and monitoring all worked), but the AWS resources have been shut down because
+> keeping them running costs money (about $0.24 per hour, roughly $175 per month) and this student
+> project has no budget to maintain them. The old live-demo link therefore no longer opens.
+> Every page and chart is shown in the [screenshots](#all-platform-screenshots), and the whole platform
+> runs on any laptop with one command: `docker compose up --build` (see [Quick start](#quick-start)).
 
 ---
 
@@ -98,6 +103,368 @@ The website has seven pages: **Start here**, **Overview dashboard**, **Check one
 **Explain existing customers**, **Score many customers**, **Customer insights** and
 **How good is the model?**. Every chart starts with a one-line "What this shows" takeaway, and every
 technical word has an information sign with a short meaning.
+
+### All platform screenshots
+
+Every screenshot of the platform (84 images) is stored in [docs/images/platform](docs/images/platform),
+grouped into four folders. Click a group to open it.
+
+<details>
+<summary><b>Website pages and charts</b> (60 screenshots)</summary>
+
+**Start here page: introduction, live headline numbers and navigation**
+
+![Start here page: introduction, live headline numbers and navigation](docs/images/platform/1-website/01-home-top.png)
+
+**How it works**
+
+![How it works](docs/images/platform/1-website/02-home-steps.png)
+
+**Try it in one click**
+
+![Try it in one click](docs/images/platform/1-website/03-home-examples.png)
+
+**What you can do here**
+
+![What you can do here](docs/images/platform/1-website/04-home-pages.png)
+
+**Glossary**
+
+![Glossary](docs/images/platform/1-website/05-home-glossary.png)
+
+**About the data and behind the scenes**
+
+![About the data and behind the scenes](docs/images/platform/1-website/06-home-about.png)
+
+**Overview dashboard: headline indicators**
+
+![Overview dashboard: headline indicators](docs/images/platform/1-website/07-dash-top.png)
+
+**How these numbers fit together**
+
+![How these numbers fit together](docs/images/platform/1-website/08-dash-flow.png)
+
+**Risk levels**
+
+![Risk levels](docs/images/platform/1-website/09-dash-risk.png)
+
+**Chance of leaving across all customers**
+
+![Chance of leaving across all customers](docs/images/platform/1-website/10-dash-hist.png)
+
+**Operators compared**
+
+![Operators compared](docs/images/platform/1-website/11-dash-operators.png)
+
+**What happened to the customers**
+
+![What happened to the customers](docs/images/platform/1-website/12-dash-status.png)
+
+**Check one customer: choosing a customer**
+
+![Check one customer: choosing a customer](docs/images/platform/1-website/13-predict-top.png)
+
+**Customer details form**
+
+![Customer details form](docs/images/platform/1-website/14-predict-form.png)
+
+**Prediction verdict for SIM-007178**
+
+![Prediction verdict for SIM-007178](docs/images/platform/1-website/15-predict-verdict.png)
+
+**Why this prediction (SHAP)**
+
+![Why this prediction (SHAP)](docs/images/platform/1-website/16-predict-why.png)
+
+**Recommended retention actions**
+
+![Recommended retention actions](docs/images/platform/1-website/17-predict-actions.png)
+
+**Explain existing customers: filters**
+
+![Explain existing customers: filters](docs/images/platform/1-website/18-explain-top.png)
+
+**Reasons for all India (high risk)**
+
+![Reasons for all India (high risk)](docs/images/platform/1-website/19-explain-india.png)
+
+**Reasons for Jammu & Kashmir (high risk)**
+
+![Reasons for Jammu & Kashmir (high risk)](docs/images/platform/1-website/20-explain-jk.png)
+
+**Customer list for Jammu & Kashmir**
+
+![Customer list for Jammu & Kashmir](docs/images/platform/1-website/21-explain-list.png)
+
+**Explanation of an existing customer with real outcome**
+
+![Explanation of an existing customer with real outcome](docs/images/platform/1-website/22-explain-detail.png)
+
+**Score many customers: sample files and upload**
+
+![Score many customers: sample files and upload](docs/images/platform/1-website/23-bulk-top.png)
+
+**Bulk results: summary**
+
+![Bulk results: summary](docs/images/platform/1-website/24-bulk-kpis.png)
+
+**Bulk results: risk levels**
+
+![Bulk results: risk levels](docs/images/platform/1-website/25-bulk-risk.png)
+
+**Bulk results: customers**
+
+![Bulk results: customers](docs/images/platform/1-website/26-bulk-table.png)
+
+**Customer insights: tabs**
+
+![Customer insights: tabs](docs/images/platform/1-website/27-insights-top.png)
+
+**Churn rate by telecom circle**
+
+![Churn rate by telecom circle](docs/images/platform/1-website/28-insights-circles.png)
+
+**Churn by state**
+
+![Churn by state](docs/images/platform/1-website/29-insights-states.png)
+
+**Customer groups (K-Means)**
+
+![Customer groups (K-Means)](docs/images/platform/1-website/30-insights-groups.png)
+
+**Churn rate per group**
+
+![Churn rate per group](docs/images/platform/1-website/31-insights-group-chart.png)
+
+**Warning signs: explanation**
+
+![Warning signs: explanation](docs/images/platform/1-website/32-insights-warning-intro.png)
+
+**Warning sign: Days since last recharge**
+
+![Warning sign: Days since last recharge](docs/images/platform/1-website/33-insights-warning-01.png)
+
+**Warning sign: Recharge delay**
+
+![Warning sign: Recharge delay](docs/images/platform/1-website/34-insights-warning-02.png)
+
+**Warning sign: Change in recharge amount**
+
+![Warning sign: Change in recharge amount](docs/images/platform/1-website/35-insights-warning-03.png)
+
+**Warning sign: Change in usage**
+
+![Warning sign: Change in usage](docs/images/platform/1-website/36-insights-warning-04.png)
+
+**Warning sign: Days since SIM last used**
+
+![Warning sign: Days since SIM last used](docs/images/platform/1-website/37-insights-warning-05.png)
+
+**Warning sign: Network problem score**
+
+![Warning sign: Network problem score](docs/images/platform/1-website/38-insights-warning-06.png)
+
+**Warning sign: Call drop rate**
+
+![Warning sign: Call drop rate](docs/images/platform/1-website/39-insights-warning-07.png)
+
+**Warning sign: Complaints (90 days)**
+
+![Warning sign: Complaints (90 days)](docs/images/platform/1-website/40-insights-warning-08.png)
+
+**Warning sign: Customer-care calls (90 days)**
+
+![Warning sign: Customer-care calls (90 days)](docs/images/platform/1-website/41-insights-warning-09.png)
+
+**Churn by plan type**
+
+![Churn by plan type](docs/images/platform/1-website/42-insights-plans.png)
+
+**Revenue at risk by risk level and group**
+
+![Revenue at risk by risk level and group](docs/images/platform/1-website/43-insights-revenue.png)
+
+**Top customers by revenue at risk**
+
+![Top customers by revenue at risk](docs/images/platform/1-website/44-insights-top-customers.png)
+
+**Revenue at risk by operator**
+
+![Revenue at risk by operator](docs/images/platform/1-website/45-insights-operator-revenue.png)
+
+**Price-increase scenario**
+
+![Price-increase scenario](docs/images/platform/1-website/46-insights-tariff.png)
+
+**Data change (PSI)**
+
+![Data change (PSI)](docs/images/platform/1-website/47-insights-psi.png)
+
+**How good is the model: summary**
+
+![How good is the model: summary](docs/images/platform/1-website/48-model-top.png)
+
+**Model summary indicators**
+
+![Model summary indicators](docs/images/platform/1-website/49-model-kpis.png)
+
+**Right and wrong predictions**
+
+![Right and wrong predictions](docs/images/platform/1-website/50-model-confusion.png)
+
+**Which details matter most**
+
+![Which details matter most](docs/images/platform/1-website/51-model-importance.png)
+
+**How the model was chosen**
+
+![How the model was chosen](docs/images/platform/1-website/52-model-chosen.png)
+
+**Technical indicators**
+
+![Technical indicators](docs/images/platform/1-website/53-model-tech-kpis.png)
+
+**All 18 candidates**
+
+![All 18 candidates](docs/images/platform/1-website/54-model-candidates.png)
+
+**ROC curve**
+
+![ROC curve](docs/images/platform/1-website/55-model-roc.png)
+
+**Precision-recall curve**
+
+![Precision-recall curve](docs/images/platform/1-website/56-model-pr.png)
+
+**Thresholds**
+
+![Thresholds](docs/images/platform/1-website/57-model-thresholds.png)
+
+**Live data-change check**
+
+![Live data-change check](docs/images/platform/1-website/58-model-live-drift.png)
+
+**Data-change check of a price-increase file**
+
+![Data-change check of a price-increase file](docs/images/platform/1-website/59-model-file-drift.png)
+
+**Model history**
+
+![Model history](docs/images/platform/1-website/60-model-history.png)
+
+</details>
+
+<details>
+<summary><b>Architecture, diagrams and flowcharts</b> (9 screenshots)</summary>
+
+**System architecture on AWS EKS**
+
+![System architecture on AWS EKS](docs/images/platform/2-design/01-arch-system.png)
+
+**Data flow diagram, level 0**
+
+![Data flow diagram, level 0](docs/images/platform/2-design/02-dfd-0.png)
+
+**Data flow diagram, level 1**
+
+![Data flow diagram, level 1](docs/images/platform/2-design/03-dfd-1.png)
+
+**Use case diagram**
+
+![Use case diagram](docs/images/platform/2-design/04-usecase.png)
+
+**Overall flow of the project**
+
+![Overall flow of the project](docs/images/platform/2-design/05-flow-overall.png)
+
+**Flowchart of one prediction**
+
+![Flowchart of one prediction](docs/images/platform/2-design/06-flow-prediction.png)
+
+**Flowchart of the retention recommendation**
+
+![Flowchart of the retention recommendation](docs/images/platform/2-design/07-flow-retention.png)
+
+**Flowchart of the CI/CD pipeline**
+
+![Flowchart of the CI/CD pipeline](docs/images/platform/2-design/08-flow-cicd.png)
+
+**Flowchart of drift detection and retraining**
+
+![Flowchart of drift detection and retraining](docs/images/platform/2-design/09-flow-drift.png)
+
+</details>
+
+<details>
+<summary><b>GitHub and CI/CD</b> (4 screenshots)</summary>
+
+**GitHub repository**
+
+![GitHub repository](docs/images/platform/3-cicd/01-github-repo.png)
+
+**GitHub Actions: pipeline runs**
+
+![GitHub Actions: pipeline runs](docs/images/platform/3-cicd/02-github-actions.png)
+
+**One pipeline run: four jobs, all green**
+
+![One pipeline run: four jobs, all green](docs/images/platform/3-cicd/03-github-run.png)
+
+**Deploy job: OIDC login, ECR push, Helm deploy to EKS**
+
+![Deploy job: OIDC login, ECR push, Helm deploy to EKS](docs/images/platform/3-cicd/04-github-deploy-job.png)
+
+</details>
+
+<details>
+<summary><b>Monitoring: Prometheus, Grafana and Alertmanager</b> (11 screenshots)</summary>
+
+**Grafana: Kubernetes infrastructure**
+
+![Grafana: Kubernetes infrastructure](docs/images/platform/4-monitoring/01-grafana-infra.png)
+
+**Grafana: application and model**
+
+![Grafana: application and model](docs/images/platform/4-monitoring/02-grafana-app.png)
+
+**Grafana: ML model monitoring**
+
+![Grafana: ML model monitoring](docs/images/platform/4-monitoring/03-grafana-ml.png)
+
+**Prometheus: scrape targets (3 backend pods up)**
+
+![Prometheus: scrape targets (3 backend pods up)](docs/images/platform/4-monitoring/04-prom-targets.png)
+
+**Prometheus: the eight alert rules**
+
+![Prometheus: the eight alert rules](docs/images/platform/4-monitoring/05-prom-alerts.png)
+
+**PromQL: requests per second**
+
+![PromQL: requests per second](docs/images/platform/4-monitoring/06-prom-query-requests.png)
+
+**PromQL: 95th percentile latency**
+
+![PromQL: 95th percentile latency](docs/images/platform/4-monitoring/07-prom-query-latency.png)
+
+**PromQL: predictions by risk level**
+
+![PromQL: predictions by risk level](docs/images/platform/4-monitoring/08-prom-query-risk.png)
+
+**PromQL: largest feature drift (PSI)**
+
+![PromQL: largest feature drift (PSI)](docs/images/platform/4-monitoring/09-prom-query-drift.png)
+
+**Alertmanager: alerts**
+
+![Alertmanager: alerts](docs/images/platform/4-monitoring/10-alertmanager-alerts.png)
+
+**Alertmanager: status and configuration**
+
+![Alertmanager: status and configuration](docs/images/platform/4-monitoring/11-alertmanager-status.png)
+
+</details>
+
 
 ## Results
 
@@ -254,6 +621,10 @@ Every push to `main` runs [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.
 There are no AWS keys in GitHub: the deploy role trusts only the `main` branch of this repository
 through OIDC and may only push to the two ECR repositories and read the one cluster.
 
+The deploy job runs only when the repository variable `AWS_DEPLOY_ENABLED` is `true`. With AWS shut
+down it is set to `false`, so every push still runs the tests, training, quality gate, image build and
+security scan, and only the deploy step is skipped.
+
 ## Deployment on AWS EKS
 
 - Region eu-north-1, Kubernetes 1.34, own VPC without a NAT gateway.
@@ -261,7 +632,9 @@ through OIDC and may only push to the two ECR repositories and read the one clus
 - Backend 2 pods, scaled to 3 by the HPA at 70% CPU; frontend 1 pod behind an AWS load balancer.
 - Non-root containers, read-only file system for the backend, liveness and readiness probes, resource limits.
 - Load test: 8,216 requests in 3 minutes, 0 failed, backend scaled from 2 to 3 pods.
-- Cost while running: about $0.24 per hour. The cluster is stopped when not needed.
+- Cost while running: about $0.24 per hour. **The AWS deployment has been shut down to stop this cost**
+  (no budget to keep it running), so the live demo is offline. The cluster can be created again at any
+  time with the steps below.
 
 Step-by-step set-up and clean-up: [docs/eks-setup.md](docs/eks-setup.md) and [infra/aws/README.md](infra/aws/README.md).
 
@@ -331,6 +704,7 @@ The ML, API and frontend tests run in the pipeline on every push. Results:
 - Customer groups overlap (silhouette 0.17), so they describe tendencies only.
 - Retention actions are transparent rules; their effect on churn has not been measured yet.
 - One worker node; Alertmanager has no e-mail receiver configured yet; no login.
+- No live demo: the AWS deployment was shut down because there is no budget to keep it running.
 
 **Future work:** A/B testing of retention offers with a control group, uplift modelling, a real
 outcome feed for continuous evaluation, role-based login, Alertmanager notifications, a second node
