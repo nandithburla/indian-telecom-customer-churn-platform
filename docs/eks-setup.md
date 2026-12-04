@@ -150,9 +150,9 @@ In the repository: **Settings → Secrets and variables → Actions**
 | Secret | `AWS_ROLE_TO_ASSUME` | `arn:aws:iam::<ACCOUNT_ID>:role/github-churn-deploy` |
 | Variable | `AWS_REGION` | `<REGION>` |
 | Variable | `EKS_CLUSTER_NAME` | `<CLUSTER_NAME>` |
-| Variable | `AWS_DEPLOY_ENABLED` | `true` (only when you want deployments to run) |
+| Variable | `AWS_DEPLOY_ENABLED` | not used any more (automatic deploy on push was removed) |
 
-The next push to `main` then runs the deploy job.
+Deploy by hand: Actions → CI/CD → Run workflow on `main`, tick "deploy".
 
 ## 6. Monitoring on EKS
 
@@ -225,7 +225,7 @@ kubectl -n churn-platform get hpa backend --watch
 These commands are **destructive**. Run them on purpose, after the demo.
 
 ```bash
-# Set AWS_DEPLOY_ENABLED to false in GitHub first, so a push cannot redeploy.
+# Pushes no longer deploy (the deploy job is manual only), so a push cannot redeploy.
 helm uninstall monitoring -n monitoring
 kubectl delete namespace churn-platform          # removes the load balancer
 eksctl delete cluster --name <CLUSTER_NAME> --region <REGION>

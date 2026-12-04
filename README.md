@@ -621,9 +621,9 @@ Every push to `main` runs [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.
 There are no AWS keys in GitHub: the deploy role trusts only the `main` branch of this repository
 through OIDC and may only push to the two ECR repositories and read the one cluster.
 
-The deploy job runs only when the repository variable `AWS_DEPLOY_ENABLED` is `true`. With AWS shut
-down it is set to `false`, so every push still runs the tests, training, quality gate, image build and
-security scan, and only the deploy step is skipped.
+With AWS shut down, automatic deploy on push is switched off in the workflow itself: the deploy job runs
+only when started by hand (Actions → CI/CD → Run workflow, "deploy" ticked). Every push still runs the
+tests, training, quality gate, image build and security scan; only the deploy step is skipped.
 
 ## Deployment on AWS EKS
 

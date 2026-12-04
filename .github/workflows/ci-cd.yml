@@ -1,11 +1,11 @@
 # CI/CD pipeline:
 # push -> tests + model quality gate -> Docker build -> Trivy scan -> ECR -> EKS
 #
-# Deploying to EKS happens in two ways:
-#   - by hand: Actions -> CI/CD -> "Run workflow" on main with "deploy" ticked;
-#   - automatically on every push to main, ONLY when the repository variable
-#     AWS_DEPLOY_ENABLED is "true" (switched on after a successful manual deploy).
-# Without either, the pipeline still tests, trains, builds and scans every push.
+# Deploying to EKS happens only by hand: Actions -> CI/CD -> "Run workflow" on main
+# with "deploy" ticked. Automatic deploy on push is switched off because the AWS
+# deployment was shut down (no budget to keep it running), so a push can never
+# fail by trying to reach a cluster that no longer exists.
+# Every push still tests, trains, builds and scans.
 #
 # Every action is pinned to a full commit SHA (the version is in the comment).
 # A tag can be moved to different code. A commit SHA cannot, so a hijacked
@@ -203,15 +203,14 @@ jobs:
           retention-days: 1
 
   # ---------------------------------------------------------------
-  # Job 4: push to ECR and deploy to EKS. Only from main: by hand ("deploy" ticked),
-  # or on push when AWS_DEPLOY_ENABLED is "true". Pull requests never deploy.
+  # Job 4: push to ECR and deploy to EKS. Only from main and only by hand
+  # ("deploy" ticked). Pushes and pull requests never deploy (AWS is shut down).
   # ---------------------------------------------------------------
   deploy:
     needs: build-and-scan
     if: >-
-      github.ref == 'refs/heads/main' && (
-        (github.event_name == 'workflow_dispatch' && inputs.deploy) ||
-        (github.event_name == 'push' && vars.AWS_DEPLOY_ENABLED == 'true'))
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.deploy
     runs-on: ubuntu-latest
     # Only one deployment to the cluster at a time, across all branches and runs.
     concurrency:

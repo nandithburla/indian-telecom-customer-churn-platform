@@ -74,7 +74,8 @@ Runs on every push and pull request to `main`:
 2. **frontend:** `npm ci` → Vitest tests → production build.
 3. **build-and-scan:** build both images with the approved model → Trivy report (HIGH+CRITICAL) →
    Trivy **gate** (fails on CRITICAL with a fix) → save the scanned images.
-4. **deploy** (only on `main`, only when `AWS_DEPLOY_ENABLED=true`): OIDC login → push to ECR
+4. **deploy** (only on `main`, only when started by hand with "deploy" ticked; automatic deploy on push is
+   off because the AWS deployment is shut down): OIDC login → push to ECR
    (tag = commit SHA) → `helm upgrade --install --wait --atomic` → rollout check → verify `/api/model-info`
    reports this commit's model version.
 
