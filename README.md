@@ -14,6 +14,8 @@
 [![Amazon EKS](https://img.shields.io/badge/Cloud-Amazon%20EKS%20%2B%20ECR-FF9900?logo=amazonaws&logoColor=white)](https://aws.amazon.com/eks/)
 [![Prometheus](https://img.shields.io/badge/Monitoring-Prometheus%20%2B%20Grafana-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
 
+**[Live demo (temporary)](http://a3c1f44bbeebb4fbb86c94504af4a819-666319520.eu-north-1.elb.amazonaws.com)** ·
+**[EDA notebook](notebooks/01_eda.ipynb)** ·
 **[Screenshots of every page](#all-platform-screenshots)** ·
 **[Run it locally](#quick-start)** ·
 **[Pipeline runs](https://github.com/nandithburla/indian-telecom-customer-churn-platform/actions)** ·
@@ -24,10 +26,10 @@
 </div>
 
 > [!IMPORTANT]
-> **The live demo is offline.** The platform was deployed and tested on AWS EKS (CI/CD deploy, load
-> test, autoscaling and monitoring all worked), but the AWS resources have been shut down because
-> keeping them running costs money (about $0.24 per hour, roughly $175 per month) and this student
-> project has no budget to maintain them. The old live-demo link therefore no longer opens.
+> **The live demo is temporary:** [open the website](http://a3c1f44bbeebb4fbb86c94504af4a819-666319520.eu-north-1.elb.amazonaws.com)
+> (use `http://`, not `https://`). It runs on AWS EKS using limited AWS credits (about $0.24 per hour),
+> so the EKS cluster will be turned off soon to save them. **If the link does not open, it has already
+> been turned off.**
 > Every page and chart is shown in the [screenshots](#all-platform-screenshots), and the whole platform
 > runs on any laptop with one command: `docker compose up --build` (see [Quick start](#quick-start)).
 
@@ -537,6 +539,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```
 ├── ml/                     data generation, preparation, pipeline, evaluation, SHAP, K-Means,
 │                           retention rules, analytics, drift (PSI), training, promotion, tests
+├── notebooks/              EDA notebook: data quality, churn patterns, correlation
 ├── backend/                FastAPI app: routes, schemas, ModelService, Prometheus metrics, tests
 ├── frontend/               React pages and components, sample CSV files, Nginx config, tests
 ├── helm/churn-platform/    Helm chart: deployments, services, HPA, ServiceMonitor, probes
@@ -621,7 +624,7 @@ Every push to `main` runs [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.
 There are no AWS keys in GitHub: the deploy role trusts only the `main` branch of this repository
 through OIDC and may only push to the two ECR repositories and read the one cluster.
 
-With AWS shut down, automatic deploy on push is switched off in the workflow itself: the deploy job runs
+To save AWS credits, automatic deploy on push is switched off in the workflow itself: the deploy job runs
 only when started by hand (Actions → CI/CD → Run workflow, "deploy" ticked). Every push still runs the
 tests, training, quality gate, image build and security scan; only the deploy step is skipped.
 
@@ -632,9 +635,9 @@ tests, training, quality gate, image build and security scan; only the deploy st
 - Backend 2 pods, scaled to 3 by the HPA at 70% CPU; frontend 1 pod behind an AWS load balancer.
 - Non-root containers, read-only file system for the backend, liveness and readiness probes, resource limits.
 - Load test: 8,216 requests in 3 minutes, 0 failed, backend scaled from 2 to 3 pods.
-- Cost while running: about $0.24 per hour. **The AWS deployment has been shut down to stop this cost**
-  (no budget to keep it running), so the live demo is offline. The cluster can be created again at any
-  time with the steps below.
+- Cost while running: about $0.24 per hour. **The current deployment is temporary and will be turned off
+  to save AWS credits**; the live link then stops working. The cluster can be created again at any time
+  with the steps below.
 
 Step-by-step set-up and clean-up: [docs/eks-setup.md](docs/eks-setup.md) and [infra/aws/README.md](infra/aws/README.md).
 
@@ -704,7 +707,7 @@ The ML, API and frontend tests run in the pipeline on every push. Results:
 - Customer groups overlap (silhouette 0.17), so they describe tendencies only.
 - Retention actions are transparent rules; their effect on churn has not been measured yet.
 - One worker node; Alertmanager has no e-mail receiver configured yet; no login.
-- No live demo: the AWS deployment was shut down because there is no budget to keep it running.
+- The live demo is temporary: the AWS deployment will be turned off to save credits.
 
 **Future work:** A/B testing of retention offers with a control group, uplift modelling, a real
 outcome feed for continuous evaluation, role-based login, Alertmanager notifications, a second node
