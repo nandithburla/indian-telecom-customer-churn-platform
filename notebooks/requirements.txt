@@ -1,0 +1,6 @@
+# Extra packages for the EDA notebook (install after ml/requirements.txt).
+# They are kept separate so the Docker images and the pipeline stay small.
+seaborn==0.13.2
+notebook==7.7.0
+ipykernel==7.4.0
+nbconvert==7.18.0
