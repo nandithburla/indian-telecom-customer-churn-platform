@@ -14,7 +14,6 @@
 [![Amazon EKS](https://img.shields.io/badge/Cloud-Amazon%20EKS%20%2B%20ECR-FF9900?logo=amazonaws&logoColor=white)](https://aws.amazon.com/eks/)
 [![Prometheus](https://img.shields.io/badge/Monitoring-Prometheus%20%2B%20Grafana-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
 
-**[Live demo (temporary)](http://a3c1f44bbeebb4fbb86c94504af4a819-666319520.eu-north-1.elb.amazonaws.com)** ·
 **[EDA notebook](notebooks/01_eda.ipynb)** ·
 **[Screenshots of every page](#all-platform-screenshots)** ·
 **[Run it locally](#quick-start)** ·
@@ -26,10 +25,9 @@
 </div>
 
 > [!IMPORTANT]
-> **The live demo is temporary:** [open the website](http://a3c1f44bbeebb4fbb86c94504af4a819-666319520.eu-north-1.elb.amazonaws.com)
-> (use `http://`, not `https://`). It runs on AWS EKS using limited AWS credits (about $0.24 per hour),
-> so the EKS cluster will be turned off soon to save them. **If the link does not open, it has already
-> been turned off.**
+> **The live demo is offline.** The platform was deployed and tested on AWS EKS (load test,
+> autoscaling and monitoring all worked), but the EKS cluster has been turned off to save AWS
+> credits (it cost about $0.24 per hour).
 > Every page and chart is shown in the [screenshots](#all-platform-screenshots), and the whole platform
 > runs on any laptop with one command: `docker compose up --build` (see [Quick start](#quick-start)).
 
@@ -635,9 +633,8 @@ tests, training, quality gate, image build and security scan; only the deploy st
 - Backend 2 pods, scaled to 3 by the HPA at 70% CPU; frontend 1 pod behind an AWS load balancer.
 - Non-root containers, read-only file system for the backend, liveness and readiness probes, resource limits.
 - Load test: 8,216 requests in 3 minutes, 0 failed, backend scaled from 2 to 3 pods.
-- Cost while running: about $0.24 per hour. **The current deployment is temporary and will be turned off
-  to save AWS credits**; the live link then stops working. The cluster can be created again at any time
-  with the steps below.
+- Cost while running: about $0.24 per hour. **The AWS deployment has been turned off to save
+  credits**, so the live demo is offline. The cluster can be created again at any time with the steps below.
 
 Step-by-step set-up and clean-up: [docs/eks-setup.md](docs/eks-setup.md) and [infra/aws/README.md](infra/aws/README.md).
 
@@ -707,7 +704,7 @@ The ML, API and frontend tests run in the pipeline on every push. Results:
 - Customer groups overlap (silhouette 0.17), so they describe tendencies only.
 - Retention actions are transparent rules; their effect on churn has not been measured yet.
 - One worker node; Alertmanager has no e-mail receiver configured yet; no login.
-- The live demo is temporary: the AWS deployment will be turned off to save credits.
+- No live demo: the AWS deployment has been turned off to save credits.
 
 **Future work:** A/B testing of retention offers with a control group, uplift modelling, a real
 outcome feed for continuous evaluation, role-based login, Alertmanager notifications, a second node
